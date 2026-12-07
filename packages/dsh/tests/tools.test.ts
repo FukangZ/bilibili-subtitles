@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { apply, inject, name } from "../dist/index.js";
 import { COOKIE_KEY } from "../dist/credentials.js";
 import { createTools } from "../dist/tools.js";
-import { SubtitleError } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, SubtitleError, type DownloadResult } from "@fukangz/core-bilibili-subtitles";
 import { exec, fakeHost, json, text, withDir } from "./helpers.ts";
 
 const view = {
@@ -57,7 +57,7 @@ test("工具定义使用精简说明并保留参数约束", async () => {
     apply(host.ctx, { get: () => ({}) });
     const download = host.tools.get("bilibili_download_subtitle")!;
     const polish = host.tools.get("bilibili_polish_subtitle")!;
-    assert.equal(download.description, "下载 B 站视频指定分 P 的现有中文字幕，保存为 Markdown，返回 transcriptPath。");
+    assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath.*notice/);
     assert.equal(polish.description, "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。");
     const parameterDescriptions = (tool: typeof download) => Object.fromEntries(
       Object.entries(tool.parameters.properties ?? {}).map(([key, schema]) => [key, schema.description]),
@@ -101,6 +101,40 @@ test("下载经 ctx.fs 写入工作目录，Cookie 只发给 API，渲染摘要"
     const rendered = download.output.render({}, custom)[0].text;
     assert.match(rendered, /^已下载字幕。/);
     assert.match(rendered, /transcriptPath: out\//);
+  });
+});
+
+test("dsh 下载工具声明并显示其他外语的轨道降级结果", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    const [download] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
+      if (url.includes("/view?")) return json(view);
+      if (url.includes("/wbi/v2")) return json({ code: 0, data: { subtitle: { subtitles: [
+        { id: 1, lan: "ko", lan_doc: "한국어", author_mid: 8, subtitle_url: "//i0.hdslb.com/ko.json" },
+        { id: 2, lan: "ja", lan_doc: "日本語", author_mid: 9, subtitle_url: "//i0.hdslb.com/ja.json" },
+      ] } } });
+      assert.equal(url, "https://i0.hdslb.com/ja.json");
+      return json({ body: [{ from: 0, to: 1, content: "これは元の字幕です。" }] });
+    } });
+    const result = await download.execute({ source: "BV1test" }, exec()) as DownloadResult;
+    assert.equal(result.fallbackFromChinese, true);
+    assert.deepEqual(result.availableLanguages, ["ja", "ko"]);
+    const rendered = download.output.render({}, result)[0].text;
+    assert.match(rendered, /没有中文字幕.*已降级下载 ja（日本語，human）/);
+    assert.match(rendered, /可用语言：ja、ko/);
+    assert.match(rendered, /当前版本仅润色中文字幕.*润色时自动翻译为简体中文/);
+    const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, result.transcriptPath), "utf8"));
+    assert.partialDeepStrictEqual(saved, { language: "ja", languageName: "日本語", trackId: "2", trackKind: "human" });
+    const schema = download.output.schema;
+    assert.partialDeepStrictEqual(schema.properties, {
+      fallbackFromChinese: { type: "boolean" },
+      availableLanguages: { type: "array", items: { type: "string" } },
+      notice: { type: "string" },
+    });
+    assert.ok(schema.required);
+    assert.ok(schema.required.includes("fallbackFromChinese"));
+    assert.ok(schema.required.includes("availableLanguages"));
+    assert.equal(schema.required.includes("notice"), false);
   });
 });
 
@@ -451,6 +485,22 @@ test("需要登录时仅提示插件设置页扫码登录，错误信息不含 C
       assert.doesNotMatch(error.message, /secret-session|bilibili-login|bilibili-logout/);
       return true;
     });
+  });
+});
+
+test("播放器无可用轨道时区分无字幕和未登录", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    for (const needLogin of [false, true]) {
+      const [download] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
+        if (url.includes("/view?")) return json(view);
+        assert.match(url, /\/wbi\/v2/);
+        return json({ code: 0, data: { need_login_subtitle: needLogin, subtitle: { subtitles: [] } } });
+      } });
+      await assert.rejects(download.execute({ source: "BV1test" }, exec()),
+        needLogin ? /^SubtitleError: AUTH_REQUIRED: .*扫码登录/ : /^SubtitleError: NO_SUBTITLE:/);
+    }
+    assert.equal(host.writes.length, 0);
   });
 });
 

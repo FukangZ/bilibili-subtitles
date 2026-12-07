@@ -31,7 +31,7 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   const polish = tools.find((tool) => tool.name === "bilibili_polish_subtitle");
   assert.ok(download);
   assert.ok(polish);
-  assert.equal(download.description, "下载 B 站视频指定分 P 的现有中文字幕，保存为 Markdown，返回 transcriptPath。");
+  assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath/);
   assert.equal(polish.description, "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。");
   const parameterDescriptions = (tool: ToolMetadata) => Object.fromEntries(
     Object.entries(tool.parameters.properties).map(([key, schema]) => [key, schema.description]),
@@ -48,16 +48,56 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   assert.deepEqual(download.parameters.required, ["source"]);
   assert.deepEqual(polish.parameters.required, ["transcriptPath"]);
   assert.equal(polish.parameters.properties.outputPath?.minLength, 1);
-  assert.equal(download.promptSnippet, "下载哔哩哔哩现有中文字幕。");
+  assert.equal(download.promptSnippet, "下载哔哩哔哩现有字幕。");
   assert.equal(polish.promptSnippet, "将下载的中文字幕润色成文章。");
   assert.equal(download.promptGuidelines.length, 2);
   assert.equal(polish.promptGuidelines.length, 2);
-  assert.match(download.promptGuidelines[0]!, /直接调用 bilibili_download_subtitle.*仅在用户要求润色或整理成文章时.*transcriptPath.*bilibili_polish_subtitle/);
-  assert.match(download.promptGuidelines[1]!, /没有中文字幕时.*说明原因.*不自行改做媒体下载、语音识别或翻译/);
+  assert.match(download.promptGuidelines[0]!, /直接调用 bilibili_download_subtitle.*仅在字幕为中文且用户要求润色或整理成文章时.*transcriptPath.*bilibili_polish_subtitle/);
+  assert.match(download.promptGuidelines[1]!, /轨道降级.*notice/);
+  assert.match(download.promptGuidelines[1]!, /没有可用字幕.*说明原因.*不自行改做媒体下载、语音识别或翻译/);
   assert.match(polish.promptGuidelines[0]!, /仅在用户要求润色、改写或整理成文章时调用/);
   assert.match(polish.promptGuidelines[1]!, /报告能力限制时.*说明原因.*不自行另起翻译流程/);
   for (const line of [download.promptGuidelines[1]!, polish.promptGuidelines[0]!]) {
     assert.match(line, /默认交付文件路径和简短结果.*不额外读取生成文件.*用户要求查看、检查或讨论内容时再读取/);
+  }
+});
+
+test("Pi 下载工具返回英文轨道降级的结构化字段和用户提示", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-tool-fallback-"));
+  const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+  const fetch = async (url: string) => {
+    if (url.includes("/view?")) return Response.json({
+      code: 0, data: { bvid: "BV1tool", title: "工具视频", pages: [{ cid: 5, page: 1, part: "正片" }] },
+    });
+    if (url.includes("/wbi/v2")) return Response.json({
+      code: 0, data: { subtitle: { subtitles: [
+        { id: 1, lan: "ja", lan_doc: "日本語", author_mid: 9, subtitle_url: "//i0.hdslb.com/ja.json" },
+        { id: 2, lan: "en", lan_doc: "English", subtitle_url: "//i0.hdslb.com/en.json" },
+      ] } },
+    });
+    assert.equal(url, "https://i0.hdslb.com/en.json");
+    return Response.json({ body: [{ from: 0, to: 1, content: "Original English sentence." }] });
+  };
+  try {
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, { agentDir: cwd, fetch, queue: passthroughQueue });
+    const download = tools.get("bilibili_download_subtitle");
+    assert.ok(download);
+    const result = await download.execute("dl-fallback", { source: "BV1tool" }, undefined, undefined, { cwd } as Parameters<typeof download.execute>[4]);
+    const transcriptPath = ".subtitles/BV1tool-工具视频/transcript.md";
+    assert.partialDeepStrictEqual(result.details, { fallbackFromChinese: true, availableLanguages: ["en", "ja"], transcriptPath });
+    const summary = result.content.map((block) => block.type === "text" ? block.text : "").join("\n");
+    assert.match(summary, /没有中文字幕.*已降级下载 en（English，unknown）/);
+    assert.match(summary, /可用语言：en、ja/);
+    assert.match(summary, /当前版本仅润色中文字幕.*润色时自动翻译为简体中文/);
+    assert.doesNotMatch(summary, /Original English sentence/);
+    const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, transcriptPath), "utf8"));
+    assert.partialDeepStrictEqual(saved, { language: "en", languageName: "English", trackId: "2", trackKind: "unknown" });
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
 });
 
@@ -121,7 +161,7 @@ test("工具结果包含路径且不包含全文，失败用量可以从 tool_re
   }>();
   const handlers: Array<(event: { toolName: string; toolCallId: string; isError: boolean; usage?: Usage }) => { usage?: Usage } | undefined> = [];
   const calls: Array<{ id: string; options: { reasoning?: string; toolChoice?: string }; messages: number }> = [];
-  let mode: "ok" | "truncate" | "auth" = "ok";
+  let mode: "ok" | "truncate" | "auth" | "no-subtitle" = "ok";
   const sessionModel = {
     id: "session-model",
     name: "session",
@@ -140,6 +180,7 @@ test("工具结果包含路径且不包含全文，失败用量可以从 tool_re
       return new Response(JSON.stringify({ code: 0, data: { bvid: "BV1tool", aid: 1, title: "工具视频", desc: "", pic: "", pubdate: 1, duration: 2, owner: { mid: 1, name: "甲" }, pages: [{ cid: 5, page: 1, part: "正片", duration: 2 }] } }));
     }
     if (url.includes("/wbi/v2")) {
+      if (mode === "no-subtitle") return Response.json({ code: 0, data: { subtitle: { subtitles: [] } } });
       return new Response(JSON.stringify({ code: 0, data: { subtitle: { subtitles: [{ id: 3, lan: "zh-CN", lan_doc: "中文", author_mid: 9, subtitle_url: "https://i0.hdslb.com/a.json" }] } } }));
     }
     return new Response(JSON.stringify({ body: [{ from: 0, to: 1, content: "UNIQUE_SUBTITLE_SENTENCE" }] }));
@@ -232,6 +273,11 @@ test("工具结果包含路径且不包含全文，失败用量可以从 tool_re
     const patched = handlers[0]?.({ toolName: "bilibili_polish_subtitle", toolCallId: "po-cut", isError: true });
     assert.equal(patched?.usage?.input, 9);
     assert.ok(patched?.usage?.cost);
+    mode = "no-subtitle";
+    await assert.rejects(
+      () => download.execute("dl-empty" as never, { source: "BV1tool" } as never, undefined as never, undefined as never, ctx as never),
+      { code: "NO_SUBTITLE" },
+    );
     mode = "auth";
     await assert.rejects(
       () => download.execute("dl-auth" as never, { source: "BV1tool" } as never, undefined as never, undefined as never, ctx as never),

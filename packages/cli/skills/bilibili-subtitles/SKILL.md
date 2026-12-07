@@ -1,11 +1,11 @@
 ---
 name: bilibili-subtitles
-description: 使用 bili-subs 下载 B 站视频或分 P 的现有中文字幕；在用户明确要求润色、改写或整理成文章时，把原始字幕忠实整理为带视频时间链接的 Markdown。适用于 BV 号、bilibili.com 视频链接、中文字幕下载或字幕文章整理请求。
+description: 下载 B 站视频或分 P 的现有字幕，或按用户要求润色成带视频时间链接的 Markdown 文章。接收 BV 号和 bilibili.com 视频链接，使用 bili-subs。
 ---
 
 # Bilibili Subtitles
 
-在用户当前工作目录调用 `bili-subs`。仅处理视频已有的中文字幕；没有中文字幕时如实告知，不改用音视频下载、语音识别或翻译。不支持 `b23.tv` 短链。
+在用户当前工作目录调用 `bili-subs`。使用 BV 号或完整视频链接。
 
 ## 1. 下载原始字幕
 
@@ -15,7 +15,9 @@ bili-subs download '<BV 号或 https://www.bilibili.com/video/BV... 链接>'
 
 - 分 P 用 `--page N`（与链接里的 `p` 冲突时先问用户）；输出目录用 `--out <工作目录内相对目录>`。
 - 结果在 stdout，进度与警告在 stderr；成功时从 `transcriptPath` 字段取字幕路径。
-- 默认只交付 `transcriptPath` 与简短元数据；用户要求查看或讨论时再读取全文，要求润色时再执行第 2 步。
+- 下载按中文、英文、其他外语依次自动选轨。若 `fallbackFromChinese: true`，交付路径时向用户转述 `notice` 和 `availableLanguages`。外语原始字幕按源语言保存。
+- 默认只交付 `transcriptPath` 与简短元数据。用户要求查看或讨论时再读取全文。当前版本仅润色中文字幕。用户要求润色且下载到中文轨道时，执行第 2 步。
+- 返回 `NO_SUBTITLE` 或 `AUTH_REQUIRED` 时，报告原因并结束下载步骤。后者可按第 3 步引导用户登录。
 
 ## 2. 润色成文（按需）
 

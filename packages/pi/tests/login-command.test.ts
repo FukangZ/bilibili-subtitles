@@ -20,7 +20,7 @@ function harness(options: Options) {
   let view: (Component & { dispose?(): void }) | undefined;
   let width = 100;
   const terminal = { rows: 60 };
-  const frames: string[][] = [];
+  const frames: Array<readonly string[]> = [];
   const notifications: Array<{ message: string; type: string }> = [];
   const events = new Map<string, () => void>();
   const render = () => {

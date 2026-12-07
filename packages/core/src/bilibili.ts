@@ -8,7 +8,7 @@ const USER_AGENT =
 const API_HOST = "api.bilibili.com";
 const RETRY_DELAYS_MS = [200, 800];
 const SUBTITLE_TIMEOUT_MS = 20_000;
-const DEFAULT_CHINESE_TRACK_PREFERENCE = [
+const LANGUAGE_PREFERENCE = new Map([
   "zh-CN",
   "zh-Hans",
   "zh",
@@ -20,7 +20,8 @@ const DEFAULT_CHINESE_TRACK_PREFERENCE = [
   "en",
   "ja",
   "ko",
-];
+].map((language, index) => [language.toLowerCase(), index]));
+const TRACK_KIND_RANK: Record<TrackKind, number> = { human: 0, ai: 1, unknown: 2 };
 
 export interface FetchLike {
   (url: string, init?: RequestInit): Promise<Response>;
@@ -103,16 +104,8 @@ export function resolveRequestedPage(urlPage: number | undefined, explicitPage: 
   return explicitPage ?? urlPage ?? 1;
 }
 
-export function selectChineseTrack(tracks: readonly SubtitleTrack[]): SubtitleTrack {
-  const pool = tracks.filter((track) => isChineseLanguage(track.language));
-  if (pool.length === 0) {
-    if (tracks.length === 0) throw new SubtitleError("NO_SUBTITLE", "这个视频没有可用字幕");
-    const available = tracks.map((track) => `${track.language}（${track.languageName}，${track.kind}）`).join("、");
-    throw new SubtitleError("LANGUAGE_NOT_AVAILABLE", `没有中文字幕。可用：${available}`, {
-      available: tracks.map((track) => track.language),
-    });
-  }
-  return [...pool].sort(compareChineseTracks(DEFAULT_CHINESE_TRACK_PREFERENCE))[0];
+export function selectSubtitleTrack(tracks: readonly SubtitleTrack[]): SubtitleTrack | undefined {
+  return [...tracks].sort(compareTracks)[0];
 }
 
 export function createBilibiliClient(options: {
@@ -321,12 +314,18 @@ function parsePlayer(data: unknown): { tracks: SubtitleTrack[]; loginRequired: b
   for (const item of list) {
     if (!isRecord(item)) continue;
     const subtitleUrl = stringValue(item.subtitle_url);
-    const language = stringValue(item.lan);
-    if (!subtitleUrl || !language) continue;
+    const language = item.lan;
+    if (!subtitleUrl || typeof language !== "string" || !language.trim()) continue;
+    try {
+      assertSubtitleUrl(subtitleUrl);
+    } catch (error) {
+      if (isSubtitleError(error) && error.code === "INVALID_RESPONSE") continue;
+      throw error;
+    }
     tracks.push({
       id: String(item.id ?? language),
       language,
-      languageName: stringValue(item.lan_doc) ?? language,
+      languageName: typeof item.lan_doc === "string" ? item.lan_doc : language,
       kind: classifyKind(item, subtitleUrl),
       subtitleUrl,
     });
@@ -362,18 +361,24 @@ function parseCues(data: unknown): SubtitleCue[] {
   return parsed;
 }
 
-function compareChineseTracks(preference: readonly string[]) {
-  const rank = new Map(preference.map((language, index) => [language.toLowerCase(), index]));
-  const kindRank: Record<TrackKind, number> = { human: 0, ai: 1, unknown: 2 };
-  return (left: SubtitleTrack, right: SubtitleTrack) => {
-    const kindDelta = kindRank[left.kind] - kindRank[right.kind];
-    if (kindDelta !== 0) return kindDelta;
-    const languageDelta =
-      (rank.get(left.language.toLowerCase()) ?? preference.length + 1) -
-      (rank.get(right.language.toLowerCase()) ?? preference.length + 1);
-    if (languageDelta !== 0) return languageDelta;
-    return left.id.localeCompare(right.id);
-  };
+function compareTracks(left: SubtitleTrack, right: SubtitleTrack): number {
+  const leftLanguage = left.language.trim().toLowerCase();
+  const rightLanguage = right.language.trim().toLowerCase();
+  const tierDelta = languageTier(leftLanguage) - languageTier(rightLanguage);
+  if (tierDelta !== 0) return tierDelta;
+  const kindDelta = TRACK_KIND_RANK[left.kind] - TRACK_KIND_RANK[right.kind];
+  if (kindDelta !== 0) return kindDelta;
+  const languageDelta =
+    (LANGUAGE_PREFERENCE.get(leftLanguage) ?? LANGUAGE_PREFERENCE.size) -
+    (LANGUAGE_PREFERENCE.get(rightLanguage) ?? LANGUAGE_PREFERENCE.size);
+  if (languageDelta !== 0) return languageDelta;
+  return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+}
+
+function languageTier(lowercaseLanguage: string): number {
+  if (isChineseLanguage(lowercaseLanguage)) return 0;
+  if (lowercaseLanguage === "en" || lowercaseLanguage.startsWith("en-") || lowercaseLanguage.startsWith("ai-en")) return 1;
+  return 2;
 }
 
 async function delay(ms: number, signal?: AbortSignal): Promise<void> {

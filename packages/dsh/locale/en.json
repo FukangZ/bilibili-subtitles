@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Bilibili Subtitles",
-    "description": "Download existing Chinese subtitles from Bilibili and turn fragmented lines into a readable chaptered Markdown article with links back to the video."
+    "description": "Download existing Bilibili subtitles and optionally polish Chinese subtitles into a chaptered Markdown article with links back to the video."
   }
 }

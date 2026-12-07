@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
 
-宿主无关的核心库：把 B 站长视频整理成带原视频跳转链接的 Markdown 全文，分为下载已有中文字幕（`downloadSubtitle`）和通过调用方接入的大模型润色（`polishTranscript`）两步。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。只处理已有中文字幕，不下载音视频、不做语音识别、不翻译。
+这个宿主无关的核心库可以下载 B 站已有字幕（`downloadSubtitle`），并通过调用方接入的模型把中文字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。
 
 效果示例与各宿主的安装入口见 [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
 
@@ -36,6 +36,12 @@ npm install @fukangz/core-bilibili-subtitles
 `FileStore` 是可注入存储契约：`readFile(absolutePath, signal?)` 读取，`createIfAbsent(absolutePath, content, signal?)` 必须原子完整且不覆盖，已存在返回 `false`；不能以普通覆盖写入代替。
 
 除上表外不提供其他导入入口；HTTP 请求、路径处理、字幕归一化和文章渲染等由 `downloadSubtitle` / `polishTranscript` 工作流内部完成。
+
+## 下载与轨道降级
+
+`downloadSubtitle` 直接从 B 站播放器接口读取指定分 P 的字幕轨道，在具有合规字幕地址的轨道中按中文（`zh`、`zh-*`、`ai-zh*`）、英文（`en`、`en-*`、`ai-en*`）、其他外语依次自动选轨。同档按 `human > ai > unknown`、固定语言偏好、轨道 ID 字典序比较。源语言、名称、类别和轨道 ID 随原始字幕保存。
+
+成功结果 `DownloadResult` 的 `availableLanguages` 是当前分 P 可用的语言代码，去重后按字典序排列。选中外语时 `fallbackFromChinese` 为 `true`，并附 `notice` 说明降级原因、选中的轨道及跨语润色提示。`transcriptPath` 指向保存好的原始字幕。
 
 ## 模型适配
 
@@ -112,7 +118,7 @@ core 不提供宿主命令建议；适配层按 code 补充登录、认证或配
 | `PAGE_NOT_FOUND` | 视频或分 P 不存在。 |
 | `AUTH_REQUIRED` | B 站凭证缺失/失效，或未授权时接口未提供可用字幕。 |
 | `NO_SUBTITLE` | 当前分 P 没有字幕或正文为空。 |
-| `LANGUAGE_NOT_AVAILABLE` | 有字幕但没有中文字幕轨道。 |
+| `LANGUAGE_NOT_AVAILABLE` | 公共错误码为类型兼容保留。缺少中文字幕时，下载会自动选取已有外语轨道。 |
 | `POLISH_LANGUAGE_UNSUPPORTED` | 输入字幕不是中文，不执行翻译。 |
 | `SIGNATURE_REQUIRED` | B 站业务码 `-352`，当前未计算 WBI 签名。 |
 | `RATE_LIMITED` | B 站或模型接口限流。 |

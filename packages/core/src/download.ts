@@ -5,7 +5,7 @@ import {
   createBilibiliClient,
   resolveRequestedPage,
   parseVideoSource,
-  selectChineseTrack,
+  selectSubtitleTrack,
   type FetchLike,
   type SubtitleCue,
   type SubtitleTrack,
@@ -17,7 +17,7 @@ import { throwIfCancelled } from "./guards.js";
 import {
   passthroughQueue, resolveInsideCwd, toPosixRelative, videoDirectoryName, writeNewFile, type FileStore, type MutationQueue,
 } from "./store.js";
-import { normalizeCues, renderTranscriptMarkdown, sourceUrlFor, type Transcript } from "./transcript.js";
+import { isChineseLanguage, normalizeCues, renderTranscriptMarkdown, sourceUrlFor, type Transcript } from "./transcript.js";
 
 export interface DownloadResult {
   bvid: string;
@@ -28,6 +28,9 @@ export interface DownloadResult {
   language: string;
   languageName: string;
   kind: Transcript["trackKind"];
+  fallbackFromChinese: boolean;
+  availableLanguages: string[];
+  notice?: string;
   segmentCount: number;
   transcriptPath: string;
 }
@@ -66,13 +69,13 @@ export async function downloadSubtitle(input: {
   }
   input.onProgress?.("正在获取字幕列表");
   const player = await client.getPlayer(view.bvid, selectedPage.cid);
-  if (player.tracks.length === 0) {
+  const track = selectSubtitleTrack(player.tracks);
+  if (!track) {
     throw new SubtitleError(
       player.loginRequired ? "AUTH_REQUIRED" : "NO_SUBTITLE",
       player.loginRequired ? "这个视频的字幕需要登录" : "这个视频没有字幕",
     );
   }
-  const track = selectChineseTrack(player.tracks);
   input.onProgress?.("正在下载字幕");
   const cues = await client.getSubtitle(track.subtitleUrl);
   throwIfCancelled(input.signal);
@@ -85,6 +88,11 @@ export async function downloadSubtitle(input: {
     input.files,
     input.signal,
   ));
+  const fallbackFromChinese = !isChineseLanguage(track.language);
+  const availableLanguages = [...new Set(player.tracks.map((item) => item.language))].sort();
+  const notice = fallbackFromChinese
+    ? `当前分 P 没有中文字幕可供下载，已降级下载 ${track.language.trim()}（${track.languageName.trim()}，${track.kind}）。当前版本仅润色中文字幕。支持跨语润色的版本会在润色时自动翻译为简体中文。`
+    : undefined;
   return {
     bvid: view.bvid,
     title: view.title,
@@ -94,6 +102,9 @@ export async function downloadSubtitle(input: {
     language: track.language,
     languageName: track.languageName,
     kind: track.kind,
+    fallbackFromChinese,
+    availableLanguages,
+    ...(notice ? { notice } : {}),
     segmentCount: transcript.segments.length,
     transcriptPath: toPosixRelative(input.cwd, transcriptPath),
   };

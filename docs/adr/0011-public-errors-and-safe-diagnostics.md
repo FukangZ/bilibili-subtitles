@@ -31,3 +31,5 @@ status: accepted
 后两项是现存兼容限制，不是扩展任意文本分类或公开原文的授权。统一公共错误不代表任意提供商异常都能精确恢复；内部读取与对外回显是两件事。
 
 失败分类与安全诊断不抹去已经发生的模型消耗；失败用量的累计另见 [0012](0012-reported-usage-and-unknown-cost.md)。
+
+> **2026-12-07 补充说明**。[0014](0014-foreign-subtitle-fallback-and-chinese-translation.md) 将缺少中文字幕时的下载行为改为自动选择外语轨道，`LANGUAGE_NOT_AVAILABLE` 作为兼容错误码保留。仅开放中文字幕润色的版本对外语字幕返回 `POLISH_LANGUAGE_UNSUPPORTED`。跨语润色上线后，该错误码同样用于保留类型兼容性。

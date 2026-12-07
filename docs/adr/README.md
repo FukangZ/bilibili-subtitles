@@ -11,6 +11,7 @@ ADR（Architecture Decision Record，架构决策记录）保存**作出决策�
 | [0001 下载与润色分离](0001-separate-download-and-polish.md) | 为什么先收集字幕，再按需生成全文？为什么用可编辑文件衔接？ |
 | [0002 两阶段全文润色](0002-two-stage-full-transcript-polishing.md) | 为什么先提取整体结构，再按章节加工正文，而不是一次自由改写或逐章请求？ |
 | [0003 保留原片跳转入口](0003-video-links-from-subtitle-boundaries.md) | 为什么文章仍需回到视频？为什么时间由代码计算？ |
+| [0014 外语字幕自动降级与跨语成文](0014-foreign-subtitle-fallback-and-chinese-translation.md) | 没有中文字幕时为何自动降级选外语轨？为何用两阶段跨语直出而非先逐条翻译？ |
 
 ## 二、跨入口的共享架构
 

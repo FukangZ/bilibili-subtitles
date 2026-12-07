@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
-import { renderTranscriptMarkdown, type Transcript } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, renderTranscriptMarkdown, type Transcript } from "@fukangz/core-bilibili-subtitles";
 import { runCli } from "../dist/commands.js";
 
 function streams() {
@@ -38,8 +38,68 @@ test("download 输出文本结果并将进度发到 stderr", async () => {
     const io = streams();
     assert.equal(await runCli(["download", "BV1cli"], { ...io, cwd, configFile, fetch }), 0);
     assert.match(io.output().out, /transcriptPath:/);
+    assert.match(io.output().out, /^fallbackFromChinese: false$/m);
+    assert.match(io.output().out, /^availableLanguages: \["zh-CN"\]$/m);
+    assert.doesNotMatch(io.output().out, /^notice:/m);
     assert.match(io.output().err, /正在/);
     assert.match(await readFile(path.join(cwd, ".subtitles", "BV1cli-CLI 视频", "transcript.md"), "utf8"), /原始字幕全文/);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("download 无需选轨参数，输出英文降级原因、可用语言和原始字幕路径", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-fallback-"));
+  try {
+    const configFile = path.join(cwd, "config.json");
+    const fetch = async (url: string) => {
+      if (url.includes("/view?")) return Response.json({
+        code: 0, data: { bvid: "BV1cli", title: "CLI 视频", pages: [{ cid: 5, page: 1, part: "正片" }] },
+      });
+      if (url.includes("/wbi/v2")) return Response.json({ code: 0, data: { subtitle: { subtitles: [
+        { id: 1, lan: "ja", lan_doc: "日本語", author_mid: 8, subtitle_url: "//i0.hdslb.com/ja.json" },
+        { id: 2, lan: "en-US", lan_doc: "English (US)", subtitle_url: "//i0.hdslb.com/en.json" },
+      ] } } });
+      assert.equal(url, "https://i0.hdslb.com/en.json");
+      return Response.json({ body: [{ from: 0, to: 1, content: "Source text." }] });
+    };
+    const io = streams();
+    assert.equal(await runCli(["download", "BV1cli"], { ...io, cwd, configFile, fetch }), 0);
+    const { out } = io.output();
+    assert.match(out, /^fallbackFromChinese: true$/m);
+    assert.match(out, /^availableLanguages: \["en-US","ja"\]$/m);
+    assert.match(out, /^notice: .*没有中文字幕.*en-US.*English \(US\).*unknown.*当前版本仅润色中文字幕.*润色时自动翻译为简体中文/m);
+    const transcriptPath = ".subtitles/BV1cli-CLI 视频/transcript.md";
+    assert.ok(out.includes(`transcriptPath: ${transcriptPath}`));
+    const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, transcriptPath), "utf8"));
+    assert.partialDeepStrictEqual(saved, { language: "en-US", languageName: "English (US)", trackId: "2", trackKind: "unknown" });
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("帮助说明下载会按中文、英文、其他外语自动选轨", async () => {
+  const io = streams();
+  const fetch = async () => { assert.fail("帮助不应发起请求"); };
+  assert.equal(await runCli(["--help"], { ...io, fetch }), 0);
+  assert.match(io.output().out, /download .*中文.*英文.*其他外语.*选轨/);
+});
+
+test("没有可用轨道时 download 保留无字幕、未登录的退出码和提示", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-no-tracks-"));
+  try {
+    for (const [needLogin, exitCode, message] of [
+      [false, 1, /^NO_SUBTITLE:/m],
+      [true, 2, /^AUTH_REQUIRED: .*bili-subs login/m],
+    ] as const) {
+      const io = streams();
+      const fetch = async (url: string) => {
+        if (url.includes("/view?")) return Response.json({
+          code: 0, data: { bvid: "BV1cli", title: "CLI 视频", pages: [{ cid: 5, page: 1, part: "正片" }] },
+        });
+        assert.match(url, /\/wbi\/v2/);
+        return Response.json({ code: 0, data: { need_login_subtitle: needLogin, subtitle: { subtitles: [] } } });
+      };
+      assert.equal(await runCli(["download", "BV1cli"], { ...io, cwd, configFile: path.join(cwd, "config.json"), fetch }), exitCode);
+      assert.equal(io.output().out, "");
+      assert.match(io.output().err, message);
+    }
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
 

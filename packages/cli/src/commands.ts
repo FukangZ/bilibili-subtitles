@@ -17,7 +17,7 @@ export interface CliRuntime {
   fetch: FetchLike;
   signal?: AbortSignal;
 }
-const HELP = `bili-subs - 下载已有 B 站中文字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
+const HELP = `bili-subs - 下载已有 B 站字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\ndownload 按中文、英文、其他外语依次自动选轨，并提示轨道降级。\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
 
 type CliValues = { page?: string; out?: string };
 
