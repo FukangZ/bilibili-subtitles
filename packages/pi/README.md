@@ -4,7 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/pi-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/pi-bilibili-subtitles)
 
-Pi 扩展：把哔哩哔哩（B 站）长视频整理成一篇忠实原话、像文章一样好读的 Markdown 全文。它基于视频已有的中文字幕，按讲述脉络切分章节、修顺零散错乱的台词，并在每个章节旁附上原视频跳转链接。
+这个 Pi 扩展基于哔哩哔哩（B 站）视频已有的字幕切分章节、修顺台词，生成带原片跳转链接的 Markdown 全文。外语字幕在润色时自动译为简体中文。
 
 - **两步完成**：先下载原始字幕，再润色成文。下载不调用模型；润色时调用当前 Pi 会话模型（或你指定的模型）。只需要原始字幕时可以停在第一步。
 - **效果预览**：原始字幕与润色文章的完整对比示例见[项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md#你能拿到什么从碎台词到可读文章)。
@@ -17,7 +17,7 @@ Pi 扩展：把哔哩哔哩（B 站）长视频整理成一篇忠实原话、像
    pi install npm:@fukangz/pi-bilibili-subtitles
    ```
 
-   `bilibili_download_subtitle` 按 BV 号或 B 站链接下载原始字幕。你要求润色时，Agent 可调用 `bilibili_polish_subtitle` 把中文字幕整理成带原片时间跳转链接的文章。
+   `bilibili_download_subtitle` 按 BV 号或 B 站链接下载原始字幕。你要求润色时，Agent 可调用 `bilibili_polish_subtitle` 把原始字幕整理成文章。
 
 2. **扫码登录 B 站**
 
@@ -41,7 +41,8 @@ Pi 扩展：把哔哩哔哩（B 站）长视频整理成一篇忠实原话、像
 ```
 
 - **分 P 与防覆盖**：可通过视频链接中的 `?p=2` 或在对话中指定分 P（默认第 1 分 P，多分 P 目录带 `-p1`、`-p2` 后缀）。重复下载或润色会自动编号（如 `transcript-2.md`），不会覆盖已有文件。
-- 下载依次选择中文、英文、其他外语轨道。分 P 缺少中文字幕时，结果会说明降级原因、选中的轨道和可用语言。外语轨道以源语言保存。目前润色接收中文字幕。
+- 下载依次选择中文、英文、其他外语轨道。分 P 缺少中文字幕时，结果会说明降级原因、选中的轨道和可用语言。外语原始字幕按源语言保存。
+- 润色自动识别原始字幕语言，无需配置翻译选项。外语润色的结果和文章元数据会注明源语言。
 
 ## 按需配置
 

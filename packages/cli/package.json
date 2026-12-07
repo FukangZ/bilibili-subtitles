@@ -1,7 +1,7 @@
 {
   "name": "@fukangz/cli-bilibili-subtitles",
   "version": "0.1.4",
-  "description": "bili-subs 命令行工具（附 Agent Skill）：把 B 站长视频整理成忠实原话、带原片跳转链接的 Markdown 全文，基于已有中文字幕切分章节、修顺零散台词",
+  "description": "下载 B 站字幕并按需润色为带原片跳转链接的 Markdown 全文，外语自动译为简体中文的 CLI 与 Agent Skill",
   "license": "MIT",
   "repository": {
     "type": "git",

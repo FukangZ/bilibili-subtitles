@@ -52,8 +52,8 @@ npm run verify:packages -- --offline
 
 ## 提示词、格式与用量
 
-- 提示词只有两份：`packages/core/prompts/structure.md`、`packages/core/prompts/polish.md`，`loadPrompts()` 按 `import.meta.url` 定位。Pi 在模块加载时读取，评估新提示词前需 `/reload`；CLI 每次 polish 加载；配置则每次工具 / 命令调用时读取。
-- 两阶段都是全文请求，结构先生成、正文后生成；每阶段 JSON 解析或校验失败最多格式修复一次，接口层没有 JSON Schema 约束。网络或上游失败不进入格式修复。CLI / dsh 适配器不额外增加上游重试；Pi 的 `buildStreamOptions` 向宿主传 `maxRetries: 1`，实际重试与计费由宿主决定。保留画面依赖、广告和原意，不做摘要或外语翻译。
+- 四份提示词均在 `packages/core/prompts/`。`structure.md` 和 `polish.md` 用于中文轨道，`structure-cross-lingual.md` 和 `polish-cross-lingual.md` 用于外语轨道。`loadPrompts()` 按 `import.meta.url` 定位。Pi 在模块加载时读取，评估新提示词前需 `/reload`。CLI 和 dsh 每次润色加载，配置在调用时读取。
+- 两阶段都是全文请求，先生成结构，再生成正文。各阶段 JSON 解析或校验失败时最多格式修复一次，接口层没有 JSON Schema 约束。网络或上游失败直接返回。CLI / dsh 适配器不额外重试。Pi 的 `buildStreamOptions` 向宿主传 `maxRetries: 1`，实际重试与计费由宿主决定。中文和外语润色均以成文时完整保留原意、广告和画面指代为目标，外语路径在同样的两阶段中直接译为简体中文。
 - 对外只吐固定安全消息和受控诊断投影，原始正文不外泄。CLI / Pi 内部仍会按文本识别认证、限流等类别，这是 [ADR-0011](docs/adr/0011-public-errors-and-safe-diagnostics.md) 限定的兼容例外：读取与回显是两件事，新增一类文本分类时先核对该决策的边界；若改变既定边界，按 ADR 维护约定新增取代记录。
 - 章节边界按字幕 id 划分而非秒数，同秒允许多条；章节 id、结束边界、标题、元数据和跳转链接由代码生成。改协议时同步检查 `validateStructure`、`validateBodies` 与输入组装。
 - core 区分未报告、部分和完整用量，费用未知时保持缺失；Pi 只在适配边界补齐必需的 cost。CLI 经 pi-ai 把缺报用量规范化为零，所以 CLI 报“完整”不等于供应商如实报告，见 [ADR-0012](docs/adr/0012-reported-usage-and-unknown-cost.md)。失败、取消和格式修复同样累计已报告用量；改动后核对 core polish、CLI client / commands、Pi model / tools 测试与 tool_result 回填。

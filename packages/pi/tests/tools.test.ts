@@ -32,7 +32,7 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   assert.ok(download);
   assert.ok(polish);
   assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath/);
-  assert.equal(polish.description, "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。");
+  assert.match(polish.description, /原始 B 站字幕.*视频时间链接.*outputPath.*外语.*自动翻译为简体中文.*模型用量/);
   const parameterDescriptions = (tool: ToolMetadata) => Object.fromEntries(
     Object.entries(tool.parameters.properties).map(([key, schema]) => [key, schema.description]),
   );
@@ -49,20 +49,21 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   assert.deepEqual(polish.parameters.required, ["transcriptPath"]);
   assert.equal(polish.parameters.properties.outputPath?.minLength, 1);
   assert.equal(download.promptSnippet, "下载哔哩哔哩现有字幕。");
-  assert.equal(polish.promptSnippet, "将下载的中文字幕润色成文章。");
+  assert.match(polish.promptSnippet, /将下载的字幕润色成文章/);
   assert.equal(download.promptGuidelines.length, 2);
   assert.equal(polish.promptGuidelines.length, 2);
-  assert.match(download.promptGuidelines[0]!, /直接调用 bilibili_download_subtitle.*仅在字幕为中文且用户要求润色或整理成文章时.*transcriptPath.*bilibili_polish_subtitle/);
+  assert.match(download.promptGuidelines[0]!, /直接调用 bilibili_download_subtitle.*仅在用户要求润色或整理成文章时.*transcriptPath.*bilibili_polish_subtitle/);
   assert.match(download.promptGuidelines[1]!, /轨道降级.*notice/);
   assert.match(download.promptGuidelines[1]!, /没有可用字幕.*说明原因.*不自行改做媒体下载、语音识别或翻译/);
   assert.match(polish.promptGuidelines[0]!, /仅在用户要求润色、改写或整理成文章时调用/);
+  assert.match(polish.promptGuidelines[1]!, /自动翻译外语.*转述 notice/);
   assert.match(polish.promptGuidelines[1]!, /报告能力限制时.*说明原因.*不自行另起翻译流程/);
   for (const line of [download.promptGuidelines[1]!, polish.promptGuidelines[0]!]) {
     assert.match(line, /默认交付文件路径和简短结果.*不额外读取生成文件.*用户要求查看、检查或讨论内容时再读取/);
   }
 });
 
-test("Pi 下载工具返回英文轨道降级的结构化字段和用户提示", async () => {
+test("Pi 下载英文轨道并经现有润色工具交付自动翻译提示", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "bili-tool-fallback-"));
   const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
   const fetch = async (url: string) => {
@@ -92,10 +93,39 @@ test("Pi 下载工具返回英文轨道降级的结构化字段和用户提示",
     const summary = result.content.map((block) => block.type === "text" ? block.text : "").join("\n");
     assert.match(summary, /没有中文字幕.*已降级下载 en（English，unknown）/);
     assert.match(summary, /可用语言：en、ja/);
-    assert.match(summary, /当前版本仅润色中文字幕.*润色时自动翻译为简体中文/);
+    assert.match(summary, /润色时会自动翻译为简体中文/);
     assert.doesNotMatch(summary, /Original English sentence/);
     const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, transcriptPath), "utf8"));
     assert.partialDeepStrictEqual(saved, { language: "en", languageName: "English", trackId: "2", trackKind: "unknown" });
+
+    const polish = tools.get("bilibili_polish_subtitle");
+    assert.ok(polish);
+    const replies = [
+      { title: "示例", sections: [{ kind: "chapter", heading: "原句", level: 2, startSegmentId: 1 }] },
+      { sections: [{ id: "section-1", text: "这是一条来自原始字幕的句子。" }] },
+    ];
+    const ctx = {
+      cwd,
+      model: { id: "session-model", provider: "openai", reasoning: false },
+      thinkingLevel: "off",
+      modelRegistry: {
+        hasConfiguredAuth: () => true,
+        streamSimple: () => {
+          const reply = replies.shift();
+          assert.ok(reply);
+          return { result: async () => assistant(JSON.stringify(reply)) };
+        },
+      },
+    } as unknown as Parameters<typeof polish.execute>[4];
+    const polished = await polish.execute("po-fallback", { transcriptPath }, undefined, undefined, ctx);
+    assert.equal(replies.length, 0);
+    const outputPath = ".subtitles/BV1tool-工具视频/transcript.polished.md";
+    assert.partialDeepStrictEqual(polished.details, { outputPath, transcriptPath, translated: true, sourceLanguage: "en" });
+    const rendered = polished.content.map((block) => block.type === "text" ? block.text : "").join("\n");
+    assert.ok(rendered.includes(`outputPath: ${outputPath}`));
+    assert.match(rendered, /English（en）.*自动翻译.*简体中文/);
+    assert.doesNotMatch(rendered, /Original English sentence|这是一条来自原始字幕的句子/);
+    assert.equal(polished.usage?.totalTokens, 10);
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

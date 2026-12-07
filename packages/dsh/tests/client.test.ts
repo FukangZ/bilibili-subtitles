@@ -84,7 +84,9 @@ test("Web 客户端无需命令服务，配置页可打开和取消扫码登录"
   assert.deepEqual([...components.keys()], ["plugins.bundle.config", "shell.overlay"]);
   const configPage = components.get("plugins.bundle.config")!;
   const overlay = components.get("shell.overlay")!;
-  assert.equal(configPage({ view: "summary" }), "下载 B 站字幕，按需润色中文字幕");
+  const summary = configPage({ view: "summary" });
+  assert.ok(typeof summary === "string");
+  assert.match(summary, /下载 B 站字幕.*外语.*自动译为简体中文/);
   assert.equal(overlay({}), null);
   const login = findButton(configPage({}), "扫码登录");
   assert.ok(login);

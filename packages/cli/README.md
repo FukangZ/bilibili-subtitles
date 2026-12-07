@@ -4,9 +4,9 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/cli-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/cli-bilibili-subtitles)
 
-独立的命令行工具 `bili-subs`（附带通用 Agent Skill）：把哔哩哔哩（B 站）长视频整理成一篇忠实原话、像文章一样好读的 Markdown 全文。它基于视频已有的中文字幕，按讲述脉络切分章节、修顺零散错乱的台词，并在每个章节旁附上原视频跳转链接。
+独立的命令行工具 `bili-subs`（附带通用 Agent Skill）基于哔哩哔哩（B 站）视频已有的字幕切分章节、修顺台词，生成带原片跳转链接的 Markdown 全文。外语字幕在润色时自动译为简体中文。
 
-- 运行 `bili-subs download` 下载原始字幕。需要把中文字幕整理成文章时，再运行 `bili-subs polish`。
+- 运行 `bili-subs download` 下载原始字幕。需要把字幕整理成文章时，再运行 `bili-subs polish`。
 - **独立运行**：只需 Node.js 22.19+，不依赖 Pi Agent 或 dsh。
 - **模型调用**：下载字幕不调用模型；只有 `polish` 和 `config test` 会请求你配置的模型并产生费用。支持 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages 三种接口。
 - **效果预览**：原始字幕与润色文章的完整对比示例见[项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md#你能拿到什么从碎台词到可读文章)。
@@ -49,7 +49,7 @@ bili-subs config test
 bili-subs polish ".subtitles/<视频目录>/transcript.md"
 ```
 
-文章默认生成在原始字幕旁，文件名为 `transcript.polished.md`。
+文章默认生成在原始字幕旁，文件名为 `transcript.polished.md`。`polish` 根据原始字幕语言自动分流，外语字幕无需配置翻译选项。
 
 ### 4. 交给 Coding Agent 使用
 
@@ -76,7 +76,7 @@ cp -R "$(npm root -g)/@fukangz/cli-bilibili-subtitles/skills/bilibili-subtitles"
 
 - 路径参数都相对当前目录，不能是绝对路径，也不能指向当前目录之外。
 - 输出文件已存在时自动编号（如 `transcript-2.md`），不会覆盖旧文件。
-- 下载使用已有字幕和 BV 号或完整视频链接。目前 `polish` 接收中文字幕。
+- 下载使用已有字幕和 BV 号或完整视频链接。
 
 ## 配置模型
 
@@ -117,14 +117,16 @@ cp -R "$(npm root -g)/@fukangz/cli-bilibili-subtitles/skills/bilibili-subtitles"
 
 ## 输出与退出码
 
-命令结果以 `key: value` 行写到 stdout，例如下载后的 `transcriptPath`、润色后的 `outputPath` 和 `usage`；进度、警告和错误信息写到 stderr。这是面向人和 Agent 阅读的文本格式，不是稳定的程序接口；需要类型化结果时，请直接使用 [core 库](https://github.com/FukangZ/bilibili-subtitles/blob/main/packages/core/README.md)。
+命令结果以 `key: value` 行写到 stdout，例如下载后的 `transcriptPath`、润色后的 `outputPath` 和 `usage`。字段值中的换行与控制字符以转义形式显示。进度、警告和错误信息写到 stderr。此文本格式面向人和 Agent 阅读。需要类型化结果时，请直接使用 [core 库](https://github.com/FukangZ/bilibili-subtitles/blob/main/packages/core/README.md)。
 
 `availableLanguages` 列出当前分 P 的可用语言。`fallbackFromChinese: true` 表示下载选中了外语轨道，此时 `notice` 会说明降级情况。
+
+润色结果中的 `sourceLanguage` 是原始字幕的语言代码。外语润色会输出 `translated: true` 和翻译提示 `notice`，文章的 YAML 元数据也会记录翻译来源。
 
 | 退出码 | 含义 |
 | :--- | :--- |
 | `0` | 成功（包括显示帮助） |
-| `2` | 需要你处理的问题：参数、输入文件或配置有误，B 站未登录或登录失效，扫码超时，模型认证失败，模型不存在或拒绝请求，待润色的字幕不是中文 |
+| `2` | 参数、输入文件或配置有误，B 站未登录或登录失效，扫码超时，模型认证失败，或模型不存在、拒绝请求 |
 | `1` | 其他失败，包括分 P 没有可用字幕、网络错误、限流、超时、输出被截断、模型输出不合格或任务被取消 |
 
 ## 常见问题

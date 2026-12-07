@@ -91,7 +91,7 @@ export async function downloadSubtitle(input: {
   const fallbackFromChinese = !isChineseLanguage(track.language);
   const availableLanguages = [...new Set(player.tracks.map((item) => item.language))].sort();
   const notice = fallbackFromChinese
-    ? `当前分 P 没有中文字幕可供下载，已降级下载 ${track.language.trim()}（${track.languageName.trim()}，${track.kind}）。当前版本仅润色中文字幕。支持跨语润色的版本会在润色时自动翻译为简体中文。`
+    ? `当前分 P 没有中文字幕可供下载，已降级下载 ${track.language.trim()}（${track.languageName.trim()}，${track.kind}）。润色时会自动翻译为简体中文。`
     : undefined;
   return {
     bvid: view.bvid,

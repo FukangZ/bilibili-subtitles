@@ -349,7 +349,7 @@ test("没有中文字幕时，AI 英文轨优先于人工日文轨并保留源�
     assert.equal(result.fallbackFromChinese, true);
     assert.deepEqual(result.availableLanguages, [" AI-EN-GB ", "ja"]);
     assert.match(result.notice ?? "", /没有中文字幕.*AI-EN-GB.*English \(auto\).*ai/);
-    assert.match(result.notice ?? "", /当前版本仅润色中文字幕.*润色时自动翻译为简体中文/);
+    assert.match(result.notice ?? "", /润色时会自动翻译为简体中文/);
     assert.equal(result.transcriptPath, ".subtitles/BV1test-示例视频/transcript.md");
     const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, result.transcriptPath), "utf8"));
     assert.equal(saved.schemaVersion, 1);

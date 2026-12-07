@@ -17,7 +17,7 @@ export interface CliRuntime {
   fetch: FetchLike;
   signal?: AbortSignal;
 }
-const HELP = `bili-subs - 下载已有 B 站字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\ndownload 按中文、英文、其他外语依次自动选轨，并提示轨道降级。\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
+const HELP = `bili-subs - 下载已有 B 站字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\ndownload 按中文、英文、其他外语依次自动选轨，并提示轨道降级。\npolish 按原始字幕语言自动分流，外语字幕会自动翻译为简体中文。\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
 
 type CliValues = { page?: string; out?: string };
 
@@ -146,7 +146,17 @@ function isParseArgsError(error: unknown): boolean {
 }
 
 function renderResult(result: object): string {
-  return Object.entries(result).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`).join("\n");
+  return Object.entries(result)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => {
+      const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+      const singleLine = text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (char) => {
+        const escaped = JSON.stringify(char).slice(1, -1);
+        return escaped === char ? `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}` : escaped;
+      });
+      return `${key}: ${singleLine}`;
+    })
+    .join("\n");
 }
 function repairHint(error: SubtitleError): string {
   if (["AUTH_REQUIRED", "LOGIN_EXPIRED"].includes(error.code)) return `${error.message}；请运行 bili-subs login`;

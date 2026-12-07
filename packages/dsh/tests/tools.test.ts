@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { apply, inject, name } from "../dist/index.js";
 import { COOKIE_KEY } from "../dist/credentials.js";
 import { createTools } from "../dist/tools.js";
-import { parseTranscriptMarkdown, SubtitleError, type DownloadResult } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, SubtitleError, type DownloadResult, type PolishResult } from "@fukangz/core-bilibili-subtitles";
 import { exec, fakeHost, json, text, withDir } from "./helpers.ts";
 
 const view = {
@@ -57,8 +57,8 @@ test("工具定义使用精简说明并保留参数约束", async () => {
     apply(host.ctx, { get: () => ({}) });
     const download = host.tools.get("bilibili_download_subtitle")!;
     const polish = host.tools.get("bilibili_polish_subtitle")!;
-    assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath.*notice/);
-    assert.equal(polish.description, "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。");
+    assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath.*notice.*用户要求.*bilibili_polish_subtitle/);
+    assert.match(polish.description, /原始 B 站字幕.*视频时间链接.*outputPath.*外语.*自动翻译为简体中文.*notice.*模型用量/);
     const parameterDescriptions = (tool: typeof download) => Object.fromEntries(
       Object.entries(tool.parameters.properties ?? {}).map(([key, schema]) => [key, schema.description]),
     );
@@ -104,10 +104,12 @@ test("下载经 ctx.fs 写入工作目录，Cookie 只发给 API，渲染摘要"
   });
 });
 
-test("dsh 下载工具声明并显示其他外语的轨道降级结果", async () => {
+test("dsh 交付日语轨道降级和自动翻译提示，累积正文格式修复用量", async () => {
   await withDir(async (cwd) => {
-    const host = fakeHost({ cwd });
-    const [download] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
+    const outline = JSON.stringify({ title: "示例", sections: [{ kind: "chapter", heading: "原始字幕", level: 2, startSegmentId: 1 }] });
+    const prose = JSON.stringify({ sections: [{ id: "section-1", text: "这是原始字幕。" }] });
+    const host = fakeHost({ cwd, streams: [text(outline), text("invalid JSON"), text(prose)] });
+    const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
       if (url.includes("/view?")) return json(view);
       if (url.includes("/wbi/v2")) return json({ code: 0, data: { subtitle: { subtitles: [
         { id: 1, lan: "ko", lan_doc: "한국어", author_mid: 8, subtitle_url: "//i0.hdslb.com/ko.json" },
@@ -122,7 +124,7 @@ test("dsh 下载工具声明并显示其他外语的轨道降级结果", async (
     const rendered = download.output.render({}, result)[0].text;
     assert.match(rendered, /没有中文字幕.*已降级下载 ja（日本語，human）/);
     assert.match(rendered, /可用语言：ja、ko/);
-    assert.match(rendered, /当前版本仅润色中文字幕.*润色时自动翻译为简体中文/);
+    assert.match(rendered, /润色时会自动翻译为简体中文/);
     const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, result.transcriptPath), "utf8"));
     assert.partialDeepStrictEqual(saved, { language: "ja", languageName: "日本語", trackId: "2", trackKind: "human" });
     const schema = download.output.schema;
@@ -135,6 +137,22 @@ test("dsh 下载工具声明并显示其他外语的轨道降级结果", async (
     assert.ok(schema.required.includes("fallbackFromChinese"));
     assert.ok(schema.required.includes("availableLanguages"));
     assert.equal(schema.required.includes("notice"), false);
+
+    const args = { transcriptPath: result.transcriptPath };
+    const polished = await polish.execute(args, exec()) as PolishResult;
+    assert.partialDeepStrictEqual(polished, { translated: true, sourceLanguage: "ja", usageStatus: "complete" });
+    const summary = polish.output.render(args, polished)[0].text;
+    assert.match(summary, /日本語（ja）.*自动翻译.*简体中文/);
+    assert.match(summary, /用量：输入 30，输出 15/);
+    assert.doesNotMatch(summary, /これは元の字幕です|这是原始字幕。/);
+    const { properties, required } = polish.output.schema;
+    assert.partialDeepStrictEqual(properties, {
+      translated: { type: "boolean" }, sourceLanguage: { type: "string" }, notice: { type: "string" },
+    });
+    assert.ok(required);
+    assert.ok(required.includes("translated"));
+    assert.ok(required.includes("sourceLanguage"));
+    assert.ok(!required.includes("notice"));
   });
 });
 

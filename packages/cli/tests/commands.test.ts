@@ -66,7 +66,7 @@ test("download 无需选轨参数，输出英文降级原因、可用语言和�
     const { out } = io.output();
     assert.match(out, /^fallbackFromChinese: true$/m);
     assert.match(out, /^availableLanguages: \["en-US","ja"\]$/m);
-    assert.match(out, /^notice: .*没有中文字幕.*en-US.*English \(US\).*unknown.*当前版本仅润色中文字幕.*润色时自动翻译为简体中文/m);
+    assert.match(out, /^notice: .*没有中文字幕.*en-US.*English \(US\).*unknown.*润色时会自动翻译为简体中文/m);
     const transcriptPath = ".subtitles/BV1cli-CLI 视频/transcript.md";
     assert.ok(out.includes(`transcriptPath: ${transcriptPath}`));
     const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, transcriptPath), "utf8"));
@@ -74,11 +74,12 @@ test("download 无需选轨参数，输出英文降级原因、可用语言和�
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
 
-test("帮助说明下载会按中文、英文、其他外语自动选轨", async () => {
+test("帮助说明下载自动选轨与润色时自动翻译", async () => {
   const io = streams();
   const fetch = async () => { assert.fail("帮助不应发起请求"); };
   assert.equal(await runCli(["--help"], { ...io, fetch }), 0);
   assert.match(io.output().out, /download .*中文.*英文.*其他外语.*选轨/);
+  assert.match(io.output().out, /polish .*外语.*自动翻译为简体中文/);
 });
 
 test("没有可用轨道时 download 保留无字幕、未登录的退出码和提示", async () => {
@@ -130,11 +131,16 @@ test("交互配置收集模型窗口和输出上限，保留隐藏 key 且 confi
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
 
-test("pi-ai StageClient 贯通两阶段润色和 JSON 修复，不覆盖原字幕", async () => {
+test("polish 自动翻译外语，单行展示来源并保留原字幕和格式修复用量", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-polish-"));
   try {
     const configFile = path.join(cwd, "config.json");
-    const original = renderTranscriptMarkdown(transcript);
+    const original = renderTranscriptMarkdown({
+      ...transcript,
+      language: "en-GB",
+      languageName: "English (UK)\r\nBritish English\u2028UK\tlabel\u001b",
+      segments: [{ id: 1, startSeconds: 12, text: "Keep this sentence from the original." }],
+    });
     await writeFile(path.join(cwd, "transcript.md"), original);
     await writeFile(configFile, JSON.stringify({ polish: { api: "chat-completions", baseUrl: "https://models.example/v1", model: "demo", apiKey: "secret-key", contextWindow: 32000, maxTokens: 8192, timeoutMs: 1000 } }));
     let calls = 0;
@@ -153,8 +159,13 @@ test("pi-ai StageClient 贯通两阶段润色和 JSON 修复，不覆盖原字�
     assert.equal(await runCli(["polish", "transcript.md", "--out", "article.md"], { ...io, cwd, configFile, fetch }), 0);
     assert.equal(calls, 3);
     assert.match(io.output().out, /usage: \{"input":30/);
-    assert.match(await readFile(path.join(cwd, "article.md"), "utf8"), /文章标题/);
-    assert.match(await readFile(path.join(cwd, "article.md"), "utf8"), /t=12/);
+    assert.match(io.output().out, /^translated: true$/m);
+    assert.match(io.output().out, /^sourceLanguage: en-GB$/m);
+    assert.match(io.output().out, /^notice: .*English \(UK\)\\r\\nBritish English\\u2028UK\\tlabel\\u001b（en-GB）.*自动翻译.*简体中文/m);
+    assert.doesNotMatch(io.output().out, /Keep this sentence|需要保留的字幕正文/);
+    const article = await readFile(path.join(cwd, "article.md"), "utf8");
+    assert.match(article, /文章标题/);
+    assert.match(article, /t=12/);
     assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
