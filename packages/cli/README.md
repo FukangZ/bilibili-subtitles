@@ -123,6 +123,8 @@ cp -R "$(npm root -g)/@fukangz/cli-bilibili-subtitles/skills/bilibili-subtitles"
 
 润色结果中的 `sourceLanguage` 是原始字幕的语言代码。外语润色会输出 `translated: true` 和翻译提示 `notice`，文章的 YAML 元数据也会记录翻译来源。
 
+同一阶段两次输出校验失败时，CLI 在 stderr 中显示 `INVALID_MODEL_OUTPUT`、受控的阶段诊断及已报告用量，并以退出码 `1` 结束。
+
 | 退出码 | 含义 |
 | :--- | :--- |
 | `0` | 成功（包括显示帮助） |
