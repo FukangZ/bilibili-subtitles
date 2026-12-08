@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -168,6 +168,67 @@ test("polish 自动翻译外语，单行展示来源并保留原字幕和格式�
     assert.match(article, /t=12/);
     assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
   } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("polish 拦截跨语正文回显，单次修复失败时以安全诊断退出且保留用量", async () => {
+  for (const { language, languageName, source, translated } of [
+    { language: "en", languageName: "English", source: "Read every value in the chart before comparing the measurements and explaining what the difference means.", translated: "比较测量值并解释差异之前，先读取图表里的所有数值。" },
+    { language: "ja", languageName: "日本語", source: "測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。", translated: "比较测量结果时，先确认实验条件，再仔细说明记录的数值变化代表什么。" },
+  ]) {
+    for (const repaired of [true, false]) {
+      const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-echo-"));
+      try {
+        const configFile = path.join(cwd, "config.json");
+        await writeFile(configFile, JSON.stringify({ polish: { api: "chat-completions", baseUrl: "https://models.example/v1", model: "demo", apiKey: "secret-key", contextWindow: 32000, maxTokens: 8192, timeoutMs: 1000 } }));
+        const original = renderTranscriptMarkdown({ ...transcript, language, languageName, segments: [{ id: 1, startSeconds: 12, text: source }] });
+        await writeFile(path.join(cwd, "transcript.md"), original);
+        const replies = [
+          { title: "测量结果", sections: [{ kind: "intro", startSegmentId: 1 }] },
+          { sections: [{ id: "section-1", text: source }] },
+          { sections: [{ id: "section-1", text: repaired ? translated : source }] },
+        ];
+        const requests: string[] = [];
+        const fetch = async (_url: string, init?: RequestInit) => {
+          const body = JSON.parse(String(init?.body));
+          requests.push(body.messages[1].content);
+          const reply = replies.shift();
+          assert.ok(reply);
+          return chatResponse(JSON.stringify(reply));
+        };
+        const io = streams();
+        const code = await runCli(["polish", "transcript.md", "--out", "article.md"], { ...io, cwd, configFile, fetch });
+        const { out, err } = io.output();
+        const expectedUsage = { input: 30, output: 9, cacheRead: 0, cacheWrite: 0, totalTokens: 39 };
+        if (repaired) {
+          assert.equal(code, 0, err);
+          assert.match(out, /^translated: true$/m);
+          const reported = /^usage: (.+)$/m.exec(out);
+          assert.ok(reported);
+          assert.partialDeepStrictEqual(JSON.parse(reported[1]!), expectedUsage);
+          assert.match(out, /^usageStatus: complete$/m);
+          const article = await readFile(path.join(cwd, "article.md"), "utf8");
+          assert.ok(article.includes(translated));
+          assert.ok(!article.includes(source));
+        } else {
+          assert.equal(code, 1);
+          assert.equal(out, "");
+          assert.match(err, /^INVALID_MODEL_OUTPUT:/m);
+          assert.match(err, /阶段=body，尝试=2，操作=validate，原因=invalid_output/);
+          const reported = /截至失败已报告用量：(\{[^\n]+\})；完整/.exec(err);
+          assert.ok(reported);
+          assert.partialDeepStrictEqual(JSON.parse(reported[1]!), expectedUsage);
+          assert.deepEqual((await readdir(cwd)).sort(), ["config.json", "transcript.md"]);
+        }
+        assert.ok(!(out + err).includes(source));
+        assert.doesNotMatch(out + err, /secret-key|models\.example/);
+        assert.equal(requests.length, 3);
+        assert.match(requests[2]!, /完整翻译为简体中文/);
+        assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    }
+  }
 });
 
 test("config test 只发一个不超过配置或 256 tokens 的请求", async () => {

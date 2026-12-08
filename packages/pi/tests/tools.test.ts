@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,8 +7,7 @@ import { test } from "node:test";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 import { register } from "../src/index.ts";
-import { passthroughQueue } from "@fukangz/core-bilibili-subtitles";
-import { parseTranscriptMarkdown } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, passthroughQueue, renderTranscriptMarkdown, SubtitleError } from "@fukangz/core-bilibili-subtitles";
 
 test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   interface ToolMetadata {
@@ -177,6 +176,83 @@ function assistant(text: string, overrides: Partial<AssistantMessage> = {}): Ass
     ...overrides,
   };
 }
+
+test("Pi 跨语正文回显触发单次格式修复，失败时保留诊断和 tool_result 用量", async () => {
+  for (const { language, languageName, source, translated } of [
+    { language: "en", languageName: "English", source: "Read every value in the chart before comparing the measurements and explaining what the difference means.", translated: "比较测量值并解释差异之前，先读取图表里的所有数值。" },
+    { language: "ja", languageName: "日本語", source: "測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。", translated: "比较测量结果时，先确认实验条件，再仔细说明记录的数值变化代表什么。" },
+  ]) {
+    for (const repaired of [true, false]) {
+      const cwd = await mkdtemp(path.join(tmpdir(), "bili-tool-echo-"));
+      try {
+        const original = renderTranscriptMarkdown({
+          schemaVersion: 1, kind: "bilibili-subtitle", bvid: "BV1tool", videoTitle: "示例", page: 1, pageCount: 1, pageTitle: "正片",
+          sourceUrl: "https://www.bilibili.com/video/BV1tool/", language, languageName, trackKind: "human", trackId: "1",
+          segments: [{ id: 1, startSeconds: 12, text: source }],
+        });
+        await writeFile(path.join(cwd, "transcript.md"), original);
+        const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+        const handlers: Array<(event: { toolName: string; toolCallId: string; isError: boolean; usage?: Usage }) => { usage?: Usage } | undefined> = [];
+        register({
+          registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+          registerCommand() {},
+          on(_event: string, handler: (typeof handlers)[number]) { handlers.push(handler); },
+        } as unknown as ExtensionAPI, { agentDir: cwd, queue: passthroughQueue });
+        const polish = tools.get("bilibili_polish_subtitle");
+        assert.ok(polish);
+        const requests: string[] = [];
+        const replies = [
+          { title: "测量结果", sections: [{ kind: "chapter", heading: "正文", level: 2, startSegmentId: 1 }] },
+          { sections: [{ id: "section-1", text: source }] },
+          { sections: [{ id: "section-1", text: repaired ? translated : source }] },
+        ];
+        const ctx = {
+          cwd,
+          model: { id: "session-model", provider: "openai", reasoning: false, contextWindow: 8000, maxTokens: 1000 },
+          thinkingLevel: "off",
+          modelRegistry: {
+            hasConfiguredAuth: () => true,
+            streamSimple: (_model: unknown, context: { messages: Array<{ content: string }> }) => {
+              requests.push(context.messages[0]!.content);
+              const reply = replies.shift();
+              assert.ok(reply);
+              return { result: async () => assistant(JSON.stringify(reply)) };
+            },
+          },
+        } as unknown as Parameters<typeof polish.execute>[4];
+        const toolCallId = `echo-${language}-${repaired}`;
+        const execute = () => polish.execute(toolCallId, { transcriptPath: "transcript.md" }, undefined, undefined, ctx);
+        if (repaired) {
+          const result = await execute();
+          assert.partialDeepStrictEqual(result.details, { outputPath: "transcript.polished.md", translated: true, usageStatus: "complete" });
+          assert.deepEqual(result.usage, usage(6, 9));
+          const article = await readFile(path.join(cwd, "transcript.polished.md"), "utf8");
+          assert.ok(article.includes(translated));
+          assert.ok(!article.includes(source));
+        } else {
+          await assert.rejects(execute, (error: unknown) => {
+            assert.ok(error instanceof SubtitleError);
+            assert.equal(error.code, "INVALID_MODEL_OUTPUT");
+            assert.deepEqual(error.details, { diagnostic: { stage: "body", attempt: 2, operation: "validate", reason: "invalid_output" } });
+            assert.deepEqual(error.usage, usage(6, 9));
+            assert.equal(error.usageStatus, "complete");
+            assert.ok(!(error.message + JSON.stringify(error)).includes(source));
+            return true;
+          });
+          const event = { toolName: "bilibili_polish_subtitle", toolCallId, isError: true };
+          assert.deepEqual(handlers[0]?.(event)?.usage, usage(6, 9));
+          assert.equal(handlers[0]?.(event), undefined);
+          assert.deepEqual(await readdir(cwd), ["transcript.md"]);
+        }
+        assert.equal(requests.length, 3);
+        assert.match(requests[2]!, /完整翻译为简体中文/);
+        assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    }
+  }
+});
 
 test("工具结果包含路径且不包含全文，失败用量可以从 tool_result 补回", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "bili-tool-"));

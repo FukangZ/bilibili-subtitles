@@ -110,7 +110,7 @@ export async function polishTranscript(input: {
       "body",
       crossLingualPrompts?.crossLingualPolish ?? input.prompts.polish,
       polishUser(transcript, structure, translation),
-      (value) => validateBodies(value, structure),
+      (value) => validateBodies(value, structure, translation),
       input.signal,
     );
     const article = renderArticle(
@@ -234,6 +234,7 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
 export function validateBodies(
   value: unknown,
   outline: Outline,
+  translation?: Translation,
 ): { value?: Array<{ id: string; text: string }>; errors: string[] } {
   if (!isRecord(value) || !Array.isArray(value.sections)) return { errors: ["sections 必须是数组"] };
   const expected = outline.sections.map((section) => section.id);
@@ -248,7 +249,49 @@ export function validateBodies(
     if (!text) errors.push(`${expected[index]} 的 text 不能为空`);
     bodies.push({ id: expected[index], text });
   });
+  if (errors.length === 0 && translation) {
+    const japanese = /^(?:ai-)?ja(?:-|$)/i.test(translation.sourceLanguage.trim());
+    const total: LetterCounts = { letters: 0, han: 0, kana: 0 };
+    const instruction = "疑似存在大段未翻译外语，请将所有章节正文完整翻译为简体中文";
+    for (const body of bodies) {
+      const counts = countLetters(body.text);
+      total.letters += counts.letters;
+      total.han += counts.han;
+      total.kana += counts.kana;
+      if (hasUntranslatedProse(counts, japanese)) errors.push(`${body.id} ${instruction}`);
+    }
+    if (errors.length === 0 && hasUntranslatedProse(total, japanese)) errors.push(`全篇正文${instruction}`);
+  }
   return errors.length > 0 ? { errors } : { value: bodies, errors: [] };
+}
+
+interface LetterCounts {
+  letters: number;
+  han: number;
+  kana: number;
+}
+
+function countLetters(text: string): LetterCounts {
+  const counts: LetterCounts = { letters: 0, han: 0, kana: 0 };
+  // 常见 Markdown 代码块和行内代码可以保留原文，不参与正文语言比例。
+  const prose = text
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?^ {0,3}\1[ \t]*\r?$/gm, "")
+    .replace(/`[^`\r\n]+`/g, "");
+  for (const char of prose) {
+    if (!/\p{L}/u.test(char)) continue;
+    counts.letters += 1;
+    if (/\p{Script=Han}/u.test(char)) counts.han += 1;
+    if (/[\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u.test(char)) counts.kana += 1;
+  }
+  return counts;
+}
+
+function hasUntranslatedProse(counts: LetterCounts, japanese: boolean): boolean {
+  // 仅检查足够长的正文；日语原文可能包含大量汉字，需要额外判断假名比例。
+  return counts.letters >= 40 && (
+    counts.han / counts.letters < 0.2 ||
+    (japanese && counts.kana / counts.letters >= 0.25)
+  );
 }
 
 export function renderArticle(

@@ -161,6 +161,15 @@ function renderResult(result: object): string {
 function repairHint(error: SubtitleError): string {
   if (["AUTH_REQUIRED", "LOGIN_EXPIRED"].includes(error.code)) return `${error.message}；请运行 bili-subs login`;
   if (["MODEL_AUTH_REQUIRED", "MODEL_NOT_FOUND"].includes(error.code)) return `${error.message}；请运行 bili-subs config`;
+  if (error.code === "INVALID_MODEL_OUTPUT") {
+    const value = error.details?.diagnostic;
+    if (typeof value === "object" && value !== null) {
+      const { stage, attempt, operation, reason } = value as Record<string, unknown>;
+      if ((stage === "structure" || stage === "body") && attempt === 2 && operation === "validate" && reason === "invalid_output") {
+        return `${error.message}（阶段=${stage}，尝试=2，操作=validate，原因=invalid_output）`;
+      }
+    }
+  }
   return error.message;
 }
 function positiveInteger(text: string, label: string): number {

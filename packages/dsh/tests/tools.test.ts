@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { apply, inject, name } from "../dist/index.js";
 import { COOKIE_KEY } from "../dist/credentials.js";
 import { createTools } from "../dist/tools.js";
-import { parseTranscriptMarkdown, SubtitleError, type DownloadResult, type PolishResult } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, renderTranscriptMarkdown, SubtitleError, type DownloadResult, type PolishResult } from "@fukangz/core-bilibili-subtitles";
 import { exec, fakeHost, json, text, withDir } from "./helpers.ts";
 
 const view = {
@@ -154,6 +154,59 @@ test("dsh 交付日语轨道降级和自动翻译提示，累积正文格式修�
     assert.ok(required.includes("sourceLanguage"));
     assert.ok(!required.includes("notice"));
   });
+});
+
+test("dsh 跨语正文回显触发单次格式修复，二次失败投影安全诊断并保留用量", async () => {
+  for (const { language, languageName, source, translated } of [
+    { language: "en", languageName: "English", source: "Read every value in the chart before comparing the measurements and explaining what the difference means.", translated: "比较测量值并解释差异之前，先读取图表里的所有数值。" },
+    { language: "ja", languageName: "日本語", source: "測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。", translated: "比较测量结果时，先确认实验条件，再仔细说明记录的数值变化代表什么。" },
+  ]) {
+    for (const repaired of [true, false]) {
+      await withDir(async (cwd) => {
+        const original = renderTranscriptMarkdown({
+          schemaVersion: 1, kind: "bilibili-subtitle", bvid: "BV1test", videoTitle: "示例", page: 1, pageCount: 1, pageTitle: "正片",
+          sourceUrl: "https://www.bilibili.com/video/BV1test/", language, languageName, trackKind: "human", trackId: "1",
+          segments: [{ id: 1, startSeconds: 12, text: source }],
+        });
+        await writeFile(path.join(cwd, "transcript.md"), original);
+        const outline = JSON.stringify({ title: "测量结果", sections: [{ kind: "intro", startSegmentId: 1 }] });
+        const echo = JSON.stringify({ sections: [{ id: "section-1", text: source }] });
+        const prose = JSON.stringify({ sections: [{ id: "section-1", text: translated }] });
+        const host = fakeHost({ cwd, streams: [text(outline), text(echo), text(repaired ? prose : echo)] });
+        const [, polish] = createTools({ ctx: host.ctx, config: () => ({}) });
+        const args = { transcriptPath: "transcript.md" };
+        const expectedUsage = { input: 30, output: 15, cacheRead: 6, cacheWrite: 0, totalTokens: 51 };
+        if (repaired) {
+          const result = await polish.execute(args, exec()) as PolishResult;
+          assert.partialDeepStrictEqual(result, { translated: true, outputPath: "transcript.polished.md", usageStatus: "complete" });
+          assert.deepEqual(result.usage, expectedUsage);
+          assert.match(polish.output.render(args, result)[0].text, /用量：输入 30，输出 15/);
+          assert.equal(host.writes.length, 1);
+          const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+          assert.ok(article.includes(translated));
+          assert.ok(!article.includes(source));
+        } else {
+          await assert.rejects(polish.execute(args, exec()), (error: unknown) => {
+            assert.ok(error instanceof SubtitleError);
+            assert.equal(error.code, "INVALID_MODEL_OUTPUT");
+            assert.deepEqual(error.details, { diagnostic: { stage: "body", attempt: 2, operation: "validate", reason: "invalid_output" } });
+            assert.match(error.message, /阶段=body，尝试=2，操作=validate，原因=invalid_output/);
+            assert.deepEqual(error.usage, expectedUsage);
+            assert.equal(error.usageStatus, "complete");
+            assert.match(error.message, /截至失败已报告用量：输入 30，输出 15/);
+            assert.ok(!(error.message + JSON.stringify(error)).includes(source));
+            return true;
+          });
+          assert.equal(host.writes.length, 0);
+          assert.deepEqual(await readdir(cwd), ["transcript.md"]);
+        }
+        assert.equal(host.calls.length, 3);
+        assert.equal(host.prepares.length, 3);
+        assert.match(JSON.stringify(host.calls[2]!.options.messages), /完整翻译为简体中文/);
+        assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
+      });
+    }
+  }
 });
 
 test("参数校验拒绝未知字段和非法分P", async () => {
