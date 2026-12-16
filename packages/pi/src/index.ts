@@ -31,6 +31,18 @@ interface RuntimeDeps {
 
 let runtime: RuntimeDeps = {};
 
+const searchOrderLabels: Record<VideoSearchOrder, string> = {
+  totalrank: "综合",
+  click: "最多播放",
+  pubdate: "最新发布",
+  dm: "最多弹幕",
+  stow: "最多收藏",
+};
+const searchOrderSchema = Type.Union(
+  VIDEO_SEARCH_ORDERS.map((order) => Type.Literal(order)),
+  { description: "排序：totalrank（综合）、click（最多播放）、pubdate（最新发布）、dm（最多弹幕）、stow（最多收藏）；默认 click。" },
+);
+
 const downloadTool = defineTool({
   name: "bilibili_download_subtitle",
   label: "下载哔哩哔哩字幕",
@@ -81,13 +93,7 @@ const searchTool = defineTool({
   parameters: Type.Object({
     keyword: Type.String({ minLength: 1, description: "必填搜索关键词。" }),
     page: Type.Optional(Type.Number({ minimum: 1, description: "结果页码，从 1 开始，默认第 1 页；每页固定 20 条。" })),
-    order: Type.Optional(Type.Union([
-      Type.Literal("totalrank"),
-      Type.Literal("click"),
-      Type.Literal("pubdate"),
-      Type.Literal("dm"),
-      Type.Literal("stow"),
-    ], { description: "排序：totalrank（综合）、click（最多播放）、pubdate（最新发布）、dm（最多弹幕）、stow（最多收藏）；默认 click。" })),
+    order: Type.Optional(searchOrderSchema),
   }),
   async execute(toolCallId, params, signal) {
     try {
@@ -239,17 +245,10 @@ function renderDownload(result: DownloadResult): string {
 }
 
 function renderSearch(result: SearchVideosResult): string {
-  const orderLabels: Record<VideoSearchOrder, string> = {
-    totalrank: "综合",
-    click: "最多播放",
-    pubdate: "最新发布",
-    dm: "最多弹幕",
-    stow: "最多收藏",
-  };
   const lines = [
     "视频搜索结果。",
     `关键词：${result.keyword}`,
-    `排序：${orderLabels[result.order]}（${result.order}）`,
+    `排序：${searchOrderLabels[result.order]}（${result.order}）`,
     `页码：${result.page}（每页 ${result.pageSize} 条）`,
     `本页可处理视频：${result.videoCount}`,
     `服务端总结果：${result.totalResults ?? "未知"}（可能包含已过滤的非视频结果）`,

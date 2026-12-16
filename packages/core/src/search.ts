@@ -217,7 +217,7 @@ function searchApiError(code: number): SubtitleError {
   if (code === -400) {
     return new SubtitleError("INVALID_INPUT", "B 站拒绝了搜索请求参数");
   }
-  return new SubtitleError("NETWORK_ERROR", `B 站视频搜索失败（接口错误码 ${code}），请稍后重试`);
+  return new SubtitleError("NETWORK_ERROR", "B 站视频搜索失败，请稍后重试");
 }
 
 function optionalCount(value: unknown): number | undefined {
