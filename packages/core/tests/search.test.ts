@@ -63,7 +63,7 @@ test("搜索结果只保留可用 BV 号的普通视频并归一化可用元数�
             type: "video",
             bvid: "BV1search",
             aid: 10001,
-            title: "用 <em class=\"keyword\">Rust</em> &amp; &lt;Go&gt; &#39;工具&#39;",
+            title: "用 <em class=\"keyword\">Rust</em> &amp; &lt;Go&gt; &#39;工具&#39; &eacute; &Eacute; &alpha; &Alpha; &unknown;",
             description: "从语法到实现。",
             author: "创作者",
             mid: 123,
@@ -88,7 +88,7 @@ test("搜索结果只保留可用 BV 号的普通视频并归一化可用元数�
   assert.deepEqual(result.videos, [{
     bvid: "BV1search",
     aid: 10001,
-    title: "用 Rust & <Go> '工具'",
+    title: "用 Rust & <Go> '工具' é É α Α &unknown;",
     description: "从语法到实现。",
     creator: "创作者",
     creatorId: 123,
