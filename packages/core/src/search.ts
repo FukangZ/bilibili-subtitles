@@ -224,8 +224,10 @@ function decodeHtmlEntities(value: string): string {
       if (codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return "\ufffd";
       return String.fromCodePoint(codePoint);
     }
-    const codePoint = HTML4_NAMED_ENTITY_CODE_POINTS[name];
-    return codePoint === undefined ? entity : String.fromCodePoint(codePoint);
+    const codePoint = Object.hasOwn(HTML4_NAMED_ENTITY_CODE_POINTS, name)
+      ? HTML4_NAMED_ENTITY_CODE_POINTS[name]
+      : undefined;
+    return typeof codePoint === "number" ? String.fromCodePoint(codePoint) : entity;
   });
 }
 
