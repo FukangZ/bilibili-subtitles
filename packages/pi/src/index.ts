@@ -253,10 +253,14 @@ function renderSearch(result: SearchVideosResult): string {
     `本页可处理视频：${result.videoCount}`,
     `服务端总结果：${result.totalResults ?? "未知"}（可能包含已过滤的非视频结果）`,
     `总页数：${result.totalPages ?? "未知"}`,
-    result.hasMore === true
-      ? `可继续读取：第 ${result.nextPage ?? result.page + 1} 页`
-      : result.hasMore === false ? "已到最后一页" : "后续页状态：未知（服务端未提供有效总页数）",
   ];
+  if (result.hasMore === true) {
+    lines.push(`可继续读取：第 ${result.nextPage ?? result.page + 1} 页`);
+  } else if (result.hasMore === false) {
+    lines.push("已到最后一页");
+  } else {
+    lines.push("后续页状态：未知（服务端未提供有效总页数）");
+  }
   if (result.videos.length === 0) {
     lines.push("本页没有可处理的普通视频。");
     return lines.join("\n");
