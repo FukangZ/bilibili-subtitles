@@ -8,16 +8,16 @@ import * as core from "@fukangz/core-bilibili-subtitles";
 import { encodeQrLines, encodeQrModules, loadPrompts, redact } from "@fukangz/core-bilibili-subtitles";
 
 const runtimeExports = [
-  "SubtitleError", "addUsage", "downloadSubtitle", "encodeQrLines", "encodeQrModules",
+  "SubtitleError", "VIDEO_SEARCH_ORDERS", "VIDEO_SEARCH_PAGE_SIZE", "addUsage", "downloadSubtitle", "encodeQrLines", "encodeQrModules",
   "isSubtitleError", "loadConfig", "loadPrompts", "loginWithQr", "parseTranscriptMarkdown",
-  "passthroughQueue", "polishTranscript", "redact", "renderTranscriptMarkdown",
+  "passthroughQueue", "polishTranscript", "redact", "renderTranscriptMarkdown", "searchVideos",
   "updateConfigFile", "usageStatus", "validateStructure", "zeroUsage",
 ];
 const typeExports = [
   "AppConfig", "ConfigFile", "ConfigSources", "CookieConfig", "DownloadResult", "ErrorCode", "FetchLike", "FileStore",
   "LoadConfigOptions", "LoginCookie", "LoginProgress", "ModelInfo", "MutationQueue", "Outline", "OutlineSection",
-  "PolishConfig", "PolishResult", "Prompts", "Segment", "StageClient", "StageRequest", "StageResult", "TrackKind",
-  "Transcript", "Usage", "UsageCost", "UsageStatus",
+  "PolishConfig", "PolishResult", "Prompts", "SearchVideosResult", "Segment", "StageClient", "StageRequest", "StageResult", "TrackKind",
+  "Transcript", "Usage", "UsageCost", "UsageStatus", "VideoSearchItem", "VideoSearchOrder",
 ];
 
 const root = fileURLToPath(new URL("../", import.meta.url));

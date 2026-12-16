@@ -152,9 +152,10 @@ translated: true
 
 ### 1. Pi / DeepSeek Harness 插件用法
 
-安装对应插件并完成扫码登录后，直接在对话里告诉 Agent 即可：
+安装对应插件后，直接在对话里告诉 Agent 即可（下载通常需要登录的 B 站 AI 字幕时，再扫码登录）：
 - 整理成文章：*“把 `BV1xx411c7mD` 整理成 Markdown 文章”*
 - 只要原始字幕：*“帮我下载 `BV1xx411c7mD` 的字幕”*
+- **Pi 扩展**还提供匿名关键词搜索：*“搜索 Rust 入门视频，按最新发布显示第 2 页”*；搜索无需扫码登录，不发送 Cookie。
 
 ### 2. 通用 CLI + Skill 安装与用法（适用于其他 Coding Agent）
 

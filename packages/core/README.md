@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
 
-这个宿主无关的核心库可以下载 B 站已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。
+这个宿主无关的核心库可以匿名搜索 B 站普通视频（`searchVideos`）、下载已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。
 
 效果示例与各宿主的安装入口见 [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
 
@@ -20,6 +20,7 @@ npm install @fukangz/core-bilibili-subtitles
 
 | 用途 | 运行时导出 | 关联类型 |
 | --- | --- | --- |
+| 视频搜索 | `searchVideos`、`VIDEO_SEARCH_PAGE_SIZE`、`VIDEO_SEARCH_ORDERS` | `SearchVideosResult`、`VideoSearchItem`、`VideoSearchOrder` |
 | 下载 | `downloadSubtitle` | `DownloadResult`、`FetchLike`、`CookieConfig` |
 | 润色与提示词 | `polishTranscript`、`validateStructure`、`loadPrompts` | `ModelInfo`、`StageClient`、`StageRequest`、`StageResult`、`PolishResult`、`Outline`、`OutlineSection`、`Prompts` |
 | 原始字幕 | `parseTranscriptMarkdown`、`renderTranscriptMarkdown` | `Transcript`、`Segment`、`TrackKind` |
@@ -35,7 +36,31 @@ npm install @fukangz/core-bilibili-subtitles
 
 `FileStore` 是可注入存储契约：`readFile(absolutePath, signal?)` 读取，`createIfAbsent(absolutePath, content, signal?)` 必须原子完整且不覆盖，已存在返回 `false`；不能以普通覆盖写入代替。
 
-除上表外不提供其他导入入口；HTTP 请求、路径处理、字幕归一化和文章渲染等由 `downloadSubtitle` / `polishTranscript` 工作流内部完成。
+除上表外不提供其他导入入口；HTTP 请求与响应处理、路径处理、字幕归一化和文章渲染等由 `searchVideos` / `downloadSubtitle` / `polishTranscript` 工作流内部完成。
+
+## 视频搜索
+
+`searchVideos` 通过 B 站普通匿名搜索接口查找普通视频，不读取或发送登录 Cookie，也不调用模型。结果中的 `videoCount` 是当前页过滤后、可交给既有视频/字幕流程处理的普通视频数；`totalResults` 是 B 站返回的原始总数，可能包括课程等被过滤结果，两者不能互换。
+
+```ts
+import { searchVideos } from "@fukangz/core-bilibili-subtitles";
+
+const result = await searchVideos({
+  keyword: "Rust 入门",
+  page: 1,
+  order: "click", // 默认值；也可用 totalrank、pubdate、dm、stow
+  fetch: globalThis.fetch,
+});
+
+for (const video of result.videos) {
+  console.log(video.bvid, video.title, video.creator, video.durationSeconds);
+}
+// result.hasMore / result.nextPage 由服务端有效的总页数推导；缺失或无效时保持 undefined。
+```
+
+每页固定为 `VIDEO_SEARCH_PAGE_SIZE`（20）。`keyword` 去除首尾空白，`page` 从 1 开始，排序默认 `click`（最多播放）。搜索结果的标题会移除 B 站高亮 `<em>` 标签并解码常见 HTML 实体；仅保留类型为 `video` 且 BV 号可由既有视频地址解析器接受的条目。标题、简介、作者、封面、时长、发布时间、分类、标签与互动统计按可用字段返回；无法解析的字段省略，不伪造为零。
+
+HTTP 限流、业务风控代码和无效响应会抛出 `SubtitleError`，不会返回看似成功的空列表。错误消息不透传 B 站响应正文；若接口要求登录或额外风险校验，搜索仍保持匿名，并以安全错误说明当前请求无法继续。
 
 ## 下载与轨道降级
 
