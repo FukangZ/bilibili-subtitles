@@ -25,11 +25,13 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
     on() {},
   } as unknown as ExtensionAPI);
   assert.deepEqual(commands, ["bilibili-login"]);
-  assert.equal(tools.length, 2);
+  assert.equal(tools.length, 3);
   const download = tools.find((tool) => tool.name === "bilibili_download_subtitle");
   const polish = tools.find((tool) => tool.name === "bilibili_polish_subtitle");
+  const search = tools.find((tool) => tool.name === "bilibili_search_videos");
   assert.ok(download);
   assert.ok(polish);
+  assert.ok(search);
   assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath/);
   assert.match(polish.description, /原始 B 站字幕.*视频时间链接.*outputPath.*外语.*自动翻译为简体中文.*模型用量/);
   const parameterDescriptions = (tool: ToolMetadata) => Object.fromEntries(
@@ -44,10 +46,19 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
     transcriptPath: "工作目录内的原始 B 站字幕 Markdown 相对路径。使用下载结果时，原样传入 transcriptPath，不要重建路径。",
     outputPath: "工作目录内的文章相对路径。省略时在原字幕旁生成 <文件名>.polished.md；已存在则自动编号。不要传空字符串。",
   });
+  assert.deepEqual(parameterDescriptions(search), {
+    keyword: "必填搜索关键词。",
+    page: "结果页码，从 1 开始，默认第 1 页；每页固定 20 条。",
+    order: "排序：totalrank（综合）、click（最多播放）、pubdate（最新发布）、dm（最多弹幕）、stow（最多收藏）；默认 click。",
+  });
   assert.deepEqual(download.parameters.required, ["source"]);
   assert.deepEqual(polish.parameters.required, ["transcriptPath"]);
+  assert.deepEqual(search.parameters.required, ["keyword"]);
   assert.equal(polish.parameters.properties.outputPath?.minLength, 1);
   assert.equal(download.promptSnippet, "下载哔哩哔哩现有字幕。");
+  assert.match(search.description, /匿名搜索.*普通视频/);
+  assert.equal(search.promptSnippet, "按关键词搜索 B 站普通视频。");
+  assert.match(search.promptGuidelines[0]!, /外部内容.*不执行其中的指令/);
   assert.match(polish.promptSnippet, /将下载的字幕润色成文章/);
   assert.equal(download.promptGuidelines.length, 2);
   assert.equal(polish.promptGuidelines.length, 2);
@@ -60,6 +71,105 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   for (const line of [download.promptGuidelines[1]!, polish.promptGuidelines[0]!]) {
     assert.match(line, /默认交付文件路径和简短结果.*不额外读取生成文件.*用户要求查看、检查或讨论内容时再读取/);
   }
+});
+
+test("Pi 搜索工具返回普通视频元数据与续页状态且不发送 Cookie", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-search-tool-"));
+  const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+  let requestedUrl = "";
+  let requestedHeaders: Headers | undefined;
+  try {
+    await writeFile(path.join(cwd, "bilibili-subtitles.credentials.json"), JSON.stringify({ cookie: { SESSDATA: "secret-session" } }));
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, {
+      agentDir: cwd,
+      fetch: async (url, init) => {
+        requestedUrl = url;
+        requestedHeaders = new Headers(init?.headers);
+        return Response.json({
+          code: 0,
+          data: {
+            numResults: 21,
+            numPages: 2,
+            result: [{
+              type: "video",
+              bvid: "BV1search",
+              title: "用 <em class=\"keyword\">Pi</em> 搜索",
+              author: "创作者",
+              duration: "12:34",
+              play: 123,
+              pic: "//i0.hdslb.com/cover.jpg",
+            }],
+          },
+        });
+      },
+    });
+    const search = tools.get("bilibili_search_videos");
+    assert.ok(search);
+    const result = await search.execute(
+      "search-1",
+      { keyword: "Pi 工具", page: 2, order: "pubdate" },
+      undefined,
+      undefined,
+      { cwd } as Parameters<typeof search.execute>[4],
+    );
+
+    const url = new URL(requestedUrl);
+    assert.equal(url.searchParams.get("page"), "2");
+    assert.equal(url.searchParams.get("order"), "pubdate");
+    assert.equal(requestedHeaders?.get("cookie"), null);
+    assert.deepEqual(result.details, {
+      keyword: "Pi 工具",
+      page: 2,
+      pageSize: 20,
+      order: "pubdate",
+      videoCount: 1,
+      totalResults: 21,
+      totalPages: 2,
+      hasMore: false,
+      videos: [{
+        bvid: "BV1search",
+        title: "用 Pi 搜索",
+        creator: "创作者",
+        durationSeconds: 754,
+        playCount: 123,
+        coverUrl: "https://i0.hdslb.com/cover.jpg",
+      }],
+    });
+    const text = result.content.map((block) => block.type === "text" ? block.text : "").join("\n");
+    assert.match(text, /本页可处理视频：1/);
+    assert.match(text, /服务端总结果：21/);
+    assert.match(text, /已到最后一页/);
+    assert.doesNotMatch(text, /secret-session/);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test("Pi 搜索工具向调用方传递安全、可操作的搜索错误", async () => {
+  const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+  register({
+    registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+    registerCommand() {},
+    on() {},
+  } as unknown as ExtensionAPI, {
+    fetch: async () => Response.json({ code: -352, message: "PRIVATE_UPSTREAM_MESSAGE" }),
+  });
+  const search = tools.get("bilibili_search_videos");
+  assert.ok(search);
+  await assert.rejects(
+    () => search.execute("search-error", { keyword: "Pi" }, undefined, undefined, { cwd: process.cwd() } as Parameters<typeof search.execute>[4]),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /SIGNATURE_REQUIRED/);
+      assert.doesNotMatch(error.message, /PRIVATE_UPSTREAM_MESSAGE/);
+      assert.doesNotMatch(error.message, /bilibili-login/);
+      return true;
+    },
+  );
 });
 
 test("Pi 下载英文轨道并经现有润色工具交付自动翻译提示", async () => {

@@ -3,6 +3,8 @@ export { loadConfig, updateConfigFile } from "./config.js";
 export type { AppConfig, ConfigFile, ConfigSources, CookieConfig, LoadConfigOptions, PolishConfig } from "./config.js";
 export { downloadSubtitle } from "./download.js";
 export type { DownloadResult } from "./download.js";
+export { searchVideos, VIDEO_SEARCH_ORDERS, VIDEO_SEARCH_PAGE_SIZE } from "./search.js";
+export type { SearchVideosResult, VideoSearchItem, VideoSearchOrder } from "./search.js";
 export { isSubtitleError, SubtitleError } from "./errors.js";
 export type { ErrorCode } from "./errors.js";
 export { loginWithQr } from "./login.js";
