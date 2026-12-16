@@ -28,7 +28,17 @@
 - [CONTRIBUTING](../CONTRIBUTING.md)：环境准备、代码入口、测试、修改约束与交付要求。
 - [SECURITY](../SECURITY.md)：报告问题、秘密存储、网络与文件信任边界。
 - [按包发布](publishing.md)：构建与发布门禁、独立版本及发布操作的唯一说明。
-- [B 站字幕协议调研](research/bilibili-subtitle-protocol.md)：字幕接口当前实际行为的记录。该接口由 B 站自行控制，可能随时调整，排查时以代码和实测为准。
+
+## B 站网页端协议
+
+| 目标 | 协议文档 |
+| --- | --- |
+| 了解统一响应格式、错误码、账号确认与 WBI 签名机制 | [公共约定](research/bilibili-web-common.md) |
+| 按关键词查找视频，读取标题、作者、播放量与分页信息 | [视频搜索](research/bilibili-search-protocol.md) |
+| 列出当前账户创建的收藏夹，按夹 ID 分页读取资源 | [收藏夹读取](research/bilibili-favorites-protocol.md) |
+| 从 BV 号和分 P 查找字幕轨道，获取逐行字幕正文 | [字幕获取](research/bilibili-subtitle-protocol.md) |
+
+这些文档记录 B 站网页端非官方接口的协议约定。接口由 B 站控制，可能随时调整。项目已实现的功能以对应包文档为准。
 
 ## 文档归属
 
