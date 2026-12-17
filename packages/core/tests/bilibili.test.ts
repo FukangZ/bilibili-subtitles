@@ -23,7 +23,10 @@ test("限流、风险拦截、服务异常和网络错误按类别重试，坏 J
   const cases = [
     {
       name: "HTTP 412 安全拦截",
-      respond: () => new Response(null, { status: 412 }),
+      respond: () => new Response("<!doctype html><html><title>blocked</title></html>", {
+        status: 412,
+        headers: { "content-type": "text/html" },
+      }),
       code: "SIGNATURE_REQUIRED",
       attempts: 1,
     },
@@ -39,9 +42,9 @@ test("限流、风险拦截、服务异常和网络错误按类别重试，坏 J
       name: `business ${code}`, respond: () => Response.json({ code }), code: expected, attempts: 1,
     })),
     {
-      name: "risk-control HTML",
+      name: "unclassified HTML",
       respond: () => new Response("<!doctype html><html><title>blocked</title></html>", { headers: { "content-type": "text/html" } }),
-      code: "SIGNATURE_REQUIRED",
+      code: "INVALID_RESPONSE",
       attempts: 1,
     },
     { name: "invalid JSON", respond: () => new Response("not JSON"), code: "INVALID_RESPONSE", attempts: 1 },

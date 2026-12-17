@@ -177,11 +177,18 @@ test("B 站搜索失败或响应结构异常不会伪装为空结果", async () 
     messagePattern?: RegExp;
   }> = [
     { name: "HTTP 限流", response: () => new Response("RISK_CONTROL_BODY", { status: 429 }), code: "RATE_LIMITED", messagePattern: /稍后重试/ },
-    { name: "HTTP 安全拦截", response: () => new Response("RISK_CONTROL_BODY", { status: 412 }), code: "SIGNATURE_REQUIRED" },
+    {
+      name: "HTTP 安全拦截",
+      response: () => new Response("<!doctype html><html>RISK_CONTROL_BODY</html>", {
+        status: 412,
+        headers: { "content-type": "text/html" },
+      }),
+      code: "SIGNATURE_REQUIRED",
+    },
     { name: "业务风控", response: () => Response.json({ code: -352, message: "PRIVATE_UPSTREAM_MESSAGE" }), code: "SIGNATURE_REQUIRED" },
     { name: "未知业务错误", response: () => Response.json({ code: 987654, message: "PRIVATE_UNKNOWN_ERROR" }), code: "NETWORK_ERROR" },
     { name: "错误的结果列表", response: () => Response.json({ code: 0, data: { result: null } }), code: "INVALID_RESPONSE" },
-    { name: "风控 HTML", response: () => new Response("<html>PRIVATE_RISK_PAGE</html>"), code: "SIGNATURE_REQUIRED" },
+    { name: "未知 HTML 响应", response: () => new Response("<html>PRIVATE_RISK_PAGE</html>"), code: "INVALID_RESPONSE" },
   ];
   for (const scenario of cases) {
     await assert.rejects(() => searchVideos({
