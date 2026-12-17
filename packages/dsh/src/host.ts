@@ -96,6 +96,8 @@ export interface DshCredentials {
 
 export interface JsonSchemaNode {
   type?: "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
+  enum?: string[];
+  minimum?: number;
   minLength?: number;
   properties?: Record<string, JsonSchemaNode>;
   required?: string[];

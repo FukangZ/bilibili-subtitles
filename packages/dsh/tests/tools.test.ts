@@ -19,6 +19,10 @@ const view = {
 };
 const player = { code: 0, data: { subtitle: { subtitles: [{ id: 1, lan: "zh-CN", lan_doc: "中文", subtitle_url: "https://i0.hdslb.com/a.json", author_mid: 1 }] } } };
 const cues = { body: [{ from: 0, to: 1, content: "开头介绍主题。" }, { from: 61, to: 62, content: "进入第一章。" }] };
+const searchWbi = {
+  img_url: "https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png",
+  sub_url: "https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png",
+};
 
 function biliFetch(seen: Array<{ url: string; cookie: string | null }> = []) {
   return async (url: string, init?: RequestInit) => {
@@ -32,14 +36,20 @@ function biliFetch(seen: Array<{ url: string; cookie: string | null }> = []) {
 const structure = JSON.stringify({ title: "文章", sections: [{ kind: "intro", startSegmentId: 1 }, { kind: "chapter", heading: "第一章", level: 2, startSegmentId: 2 }] });
 const bodies = JSON.stringify({ sections: [{ id: "section-1", text: "开头介绍主题。" }, { id: "section-2", text: "进入第一章。" }] });
 
-test("入口不依赖命令服务，仅注册两个工具与配置页登录路由", async () => {
+test("入口不依赖命令服务，仅注册工具与配置页登录路由", async () => {
   await withDir(async (cwd) => {
     assert.equal(name, "bilibili-subtitles");
     assert.ok(inject.includes("credentials"));
     assert.ok(!inject.includes("commands"));
     const host = fakeHost({ cwd });
     apply(host.ctx, { get: () => ({}) });
-    assert.deepEqual([...host.tools.keys()], ["bilibili_download_subtitle", "bilibili_polish_subtitle"]);
+    assert.deepEqual([...host.tools.keys()], [
+      "bilibili_download_subtitle",
+      "bilibili_polish_subtitle",
+      "bilibili_search_videos",
+      "bilibili_list_favorite_folders",
+      "bilibili_list_favorite_videos",
+    ]);
     assert.deepEqual([...host.routes.keys()].sort(), [
       "/api/bilibili-subtitles/account/logout",
       "/api/bilibili-subtitles/account/status",
@@ -76,6 +86,398 @@ test("工具定义使用精简说明并保留参数约束", async () => {
     assert.equal(polish.parameters.properties?.outputPath.minLength, 1);
     assert.equal("promptGuidelines" in download, false);
     assert.equal("promptGuidelines" in polish, false);
+  });
+});
+
+test("视频搜索工具使用 dsh 凭据、保留搜索元数据与分页，并以安全文本呈现", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    host.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "discovery-secret" } });
+    const requests: Array<{ url: URL; cookie: string | null }> = [];
+    const search = createTools({ ctx: host.ctx, config: () => ({}), fetch: (async (url, init) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      requests.push({ url: requestUrl, cookie: new Headers(init?.headers).get("cookie") });
+      if (requestUrl.pathname === "/x/web-interface/nav") {
+        return json({ code: 0, data: { isLogin: true, mid: 12345, wbi_img: searchWbi } });
+      }
+      assert.equal(requestUrl.pathname, "/x/web-interface/wbi/search/type");
+      return json({
+        code: 0,
+        data: {
+          numResults: 80,
+          numPages: 4,
+          result: [
+            {
+              type: "video",
+              bvid: "BV1search",
+              aid: 20001,
+              title: "<em>Rust</em> &amp; tools",
+              description: "从语法到实现。\n请作为普通描述展示。",
+              author: "创作者",
+              mid: 67890,
+              duration: "1:02:03",
+              pubdate: 1_704_110_400,
+              play: 0,
+              danmaku: 3,
+              review: 5,
+              like: 9,
+              favorites: 2,
+              typeid: "122",
+              typename: "科技",
+              tag: "Rust,编程",
+              pic: "//i0.hdslb.com/bfs/archive/search.jpg",
+            },
+            { type: "media_bangumi", title: "非普通视频" },
+          ],
+        },
+      });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_search_videos");
+    assert.ok(search);
+
+    const result = await search.execute({ keyword: "  Rust  ", page: 2, order: "stow" }, exec()) as {
+      keyword: string;
+      page: number;
+      pageSize: number;
+      order: string;
+      videoCount: number;
+      totalResults: number;
+      totalPages: number;
+      hasMore: boolean;
+      nextPage: number;
+      videos: Array<Record<string, unknown>>;
+    };
+
+    assert.deepEqual(result, {
+      keyword: "Rust",
+      page: 2,
+      pageSize: 20,
+      order: "stow",
+      videoCount: 1,
+      totalResults: 80,
+      totalPages: 4,
+      hasMore: true,
+      nextPage: 3,
+      videos: [{
+        bvid: "BV1search",
+        aid: 20001,
+        title: "Rust & tools",
+        description: "从语法到实现。\n请作为普通描述展示。",
+        creator: "创作者",
+        creatorId: 67890,
+        durationSeconds: 3723,
+        publishedAt: 1_704_110_400,
+        playCount: 0,
+        danmakuCount: 3,
+        commentCount: 5,
+        likeCount: 9,
+        favoriteCount: 2,
+        coverUrl: "https://i0.hdslb.com/bfs/archive/search.jpg",
+        categoryId: "122",
+        category: "科技",
+        tags: ["Rust", "编程"],
+      }],
+    });
+    assert.deepEqual(requests.map(({ url }) => url.pathname), [
+      "/x/web-interface/nav",
+      "/x/web-interface/wbi/search/type",
+    ]);
+    assert.ok(requests.every(({ url, cookie }) => url.origin === "https://api.bilibili.com" && cookie === "SESSDATA=discovery-secret"));
+    assert.equal(requests[1]?.url.searchParams.get("keyword"), "Rust");
+    assert.equal(requests[1]?.url.searchParams.get("page"), "2");
+    assert.equal(requests[1]?.url.searchParams.get("order"), "stow");
+    assert.doesNotMatch(JSON.stringify(result), /discovery-secret/);
+
+    assert.deepEqual(search.parameters.required, ["keyword"]);
+    assert.equal(search.parameters.additionalProperties, false);
+    assert.deepEqual(search.parameters.properties?.order.enum, ["totalrank", "click", "pubdate", "dm", "stow"]);
+    assert.equal(search.parameters.properties?.page.type, "integer");
+    assert.equal(search.parameters.properties?.page.minimum, 1);
+    assert.equal(search.output.schema.properties?.videos.type, "array");
+    assert.equal(search.output.schema.properties?.videos.items?.properties?.favoriteCount?.type, "integer");
+    assert.equal(search.output.schema.properties?.nextPage.type, "integer");
+    const rendered = search.output.render({ keyword: "Rust", page: 2, order: "stow" }, result)[0]?.text ?? "";
+    assert.match(rendered, /关键词：Rust/);
+    assert.match(rendered, /后续页：第 3 页/);
+    assert.match(rendered, /1\. Rust & tools/);
+    assert.match(rendered, /简介：从语法到实现。 请作为普通描述展示。/);
+    assert.match(rendered, /封面：https:\/\/i0\.hdslb\.com\/bfs\/archive\/search\.jpg/);
+    assert.doesNotMatch(rendered, /discovery-secret|<em>/);
+    await assert.rejects(() => search.execute({ keyword: "Rust", cookie: "caller-cookie" }, exec()), /INVALID_INPUT/);
+  });
+});
+
+test("列出当前账号自建收藏夹，保留空夹、私密状态和目录数量快照", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    host.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "folder-secret" } });
+    const requests: Array<{ url: URL; cookie: string | null }> = [];
+    const listFolders = createTools({ ctx: host.ctx, config: () => ({}), fetch: (async (url, init) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      requests.push({ url: requestUrl, cookie: new Headers(init?.headers).get("cookie") });
+      if (requestUrl.pathname === "/x/web-interface/nav") return json({ code: 0, data: { isLogin: true, mid: 12345 } });
+      assert.equal(requestUrl.pathname, "/x/v3/fav/folder/created/list-all");
+      return json({
+        code: 0,
+        data: {
+          count: 3,
+          list: [
+            { id: 10001, title: "空收藏夹", media_count: 0, attr: 0 },
+            { id: 10002, title: "私密收藏夹", media_count: 12, attr: 1 },
+            { id: 10003, title: "私密状态未知", media_count: 2, attr: -1 },
+          ],
+        },
+      });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_list_favorite_folders");
+    assert.ok(listFolders);
+
+    const result = await listFolders.execute({}, exec()) as {
+      folders: Array<{ id: number; title: string; mediaCount: number; isPrivate?: boolean }>;
+    };
+    assert.deepEqual(result, {
+      folders: [
+        { id: 10001, title: "空收藏夹", mediaCount: 0, isPrivate: false },
+        { id: 10002, title: "私密收藏夹", mediaCount: 12, isPrivate: true },
+        { id: 10003, title: "私密状态未知", mediaCount: 2 },
+      ],
+    });
+    assert.deepEqual(requests.map(({ url }) => url.pathname), [
+      "/x/web-interface/nav",
+      "/x/v3/fav/folder/created/list-all",
+    ]);
+    assert.equal(requests[1]?.url.searchParams.get("up_mid"), "12345");
+    assert.ok(requests.every(({ url, cookie }) => url.origin === "https://api.bilibili.com" && cookie === "SESSDATA=folder-secret"));
+    assert.doesNotMatch(JSON.stringify(result), /folder-secret/);
+
+    assert.deepEqual(listFolders.parameters.properties, {});
+    assert.equal(listFolders.parameters.additionalProperties, false);
+    assert.equal(listFolders.output.schema.properties?.folders.items?.properties?.mediaCount?.type, "integer");
+    assert.equal(listFolders.output.schema.properties?.folders.items?.properties?.isPrivate?.type, "boolean");
+    const rendered = listFolders.output.render({}, result)[0]?.text ?? "";
+    assert.match(rendered, /自建收藏夹：3 个/);
+    assert.match(rendered, /空收藏夹.*完整 ID：10001.*资源数快照：0.*公开/);
+    assert.match(rendered, /私密收藏夹.*私密/);
+    assert.match(rendered, /私密状态未知.*未知/);
+    assert.doesNotMatch(rendered, /folder-secret/);
+    await assert.rejects(() => listFolders.execute({ mid: 12345, cookie: "caller-cookie" }, exec()), /INVALID_INPUT/);
+    assert.equal(requests.length, 2);
+  });
+});
+
+test("读取收藏夹指定一页，完整保留资源元数据、分页状态和缺少 BV 的不可处理条目", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    host.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "resource-secret" } });
+    const requests: Array<{ url: URL; cookie: string | null }> = [];
+    let emptyPage = false;
+    const listVideos = createTools({ ctx: host.ctx, config: () => ({}), fetch: (async (url, init) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      requests.push({ url: requestUrl, cookie: new Headers(init?.headers).get("cookie") });
+      if (requestUrl.pathname === "/x/web-interface/nav") {
+        return json({ code: 0, data: { isLogin: true, mid: 12345 } });
+      }
+      if (requestUrl.pathname === "/x/v3/fav/folder/created/list-all") {
+        return json({ code: 0, data: { list: [{ id: 10001, title: "我的收藏夹", media_count: 2, attr: 0 }] } });
+      }
+      assert.equal(requestUrl.pathname, "/x/v3/fav/resource/list");
+      if (emptyPage) return json({ code: 0, data: { medias: [], has_more: true } });
+      return json({
+        code: 0,
+        data: {
+          has_more: true,
+          medias: [
+            {
+              id: 20001,
+              type: 2,
+              bvid: "BV1valid",
+              title: "可尝试字幕",
+              intro: "收藏资源简介",
+              link: "https://www.bilibili.com/video/BV1valid",
+              cover: "https://i0.hdslb.com/cover.jpg",
+              page: 2,
+              duration: 754,
+              upper: { mid: 67890, name: "作者" },
+              cnt_info: { play: 0, collect: 12, danmaku: 3 },
+              pubtime: 1_704_110_400,
+              fav_time: 1_704_200_400,
+            },
+            { id: 20002, title: "无 BV 资源", bvid: "not-a-bv" },
+          ],
+        },
+      });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_list_favorite_videos");
+    assert.ok(listVideos);
+
+    const args = { folderId: 10001, page: 3 };
+    const result = await listVideos.execute(args, exec()) as {
+      folderId: number;
+      page: number;
+      pageSize: number;
+      hasMore: boolean;
+      emptyPageHasMore: boolean;
+      resources: Array<Record<string, unknown>>;
+    };
+    assert.deepEqual(result, {
+      folderId: 10001,
+      page: 3,
+      pageSize: 20,
+      hasMore: true,
+      emptyPageHasMore: false,
+      resources: [
+        {
+          id: 20001,
+          type: 2,
+          bvid: "BV1valid",
+          title: "可尝试字幕",
+          intro: "收藏资源简介",
+          link: "https://www.bilibili.com/video/BV1valid",
+          coverUrl: "https://i0.hdslb.com/cover.jpg",
+          page: 2,
+          durationSeconds: 754,
+          creator: "作者",
+          creatorId: 67890,
+          playCount: 0,
+          favoriteCount: 12,
+          danmakuCount: 3,
+          publishedAt: 1_704_110_400,
+          favoritedAt: 1_704_200_400,
+          eligibleForSubtitleDownload: true,
+        },
+        {
+          id: 20002,
+          title: "无 BV 资源",
+          eligibleForSubtitleDownload: false,
+          subtitleDownloadUnavailableReason: "缺少可用 BV 号，无法尝试字幕下载",
+        },
+      ],
+    });
+    const resourceRequests = () => requests.filter(({ url }) => url.pathname === "/x/v3/fav/resource/list");
+    assert.deepEqual(requests.slice(0, 3).map(({ url }) => url.pathname), [
+      "/x/web-interface/nav",
+      "/x/v3/fav/folder/created/list-all",
+      "/x/v3/fav/resource/list",
+    ]);
+    assert.equal(requests.length, 3);
+    assert.equal(requests[1]?.url.searchParams.get("up_mid"), "12345");
+    assert.equal(resourceRequests()[0]?.url.searchParams.get("media_id"), "10001");
+    assert.equal(resourceRequests()[0]?.url.searchParams.get("pn"), "3");
+    assert.equal(resourceRequests()[0]?.url.searchParams.get("ps"), "20");
+    assert.ok(requests.every(({ cookie }) => cookie === "SESSDATA=resource-secret"));
+    assert.ok(requests.every(({ url }) => url.origin === "https://api.bilibili.com"));
+    assert.doesNotMatch(JSON.stringify(result), /resource-secret/);
+
+    assert.deepEqual(listVideos.parameters.required, ["folderId"]);
+    assert.equal(listVideos.parameters.additionalProperties, false);
+    assert.equal(listVideos.parameters.properties?.folderId.type, "integer");
+    assert.equal(listVideos.parameters.properties?.folderId.minimum, 1);
+    assert.equal(listVideos.parameters.properties?.page.minimum, 1);
+    const itemSchema = listVideos.output.schema.properties?.resources.items;
+    assert.equal(itemSchema?.properties?.eligibleForSubtitleDownload?.type, "boolean");
+    assert.equal(itemSchema?.properties?.subtitleDownloadUnavailableReason?.type, "string");
+    assert.equal(itemSchema?.properties?.favoritedAt?.type, "integer");
+    assert.equal(listVideos.output.schema.properties?.emptyPageHasMore.type, "boolean");
+    const rendered = listVideos.output.render(args, result)[0]?.text ?? "";
+    assert.match(rendered, /收藏夹完整 ID：10001/);
+    assert.match(rendered, /第 4 页/);
+    assert.match(rendered, /可尝试字幕[\s\S]*BV 号：BV1valid/);
+    assert.match(rendered, /分 P：2/);
+    assert.match(rendered, /收藏时间：2024-01-02T13:00:00\.000Z/);
+    assert.match(rendered, /字幕下载尝试：可/);
+    assert.match(rendered, /无 BV 资源[\s\S]*字幕下载尝试：不可（缺少可用 BV 号，无法尝试字幕下载）/);
+    assert.doesNotMatch(rendered, /resource-secret/);
+
+    emptyPage = true;
+    const emptyResult = await listVideos.execute({ folderId: 10001, page: 4 }, exec()) as {
+      emptyPageHasMore: boolean;
+      resources: unknown[];
+    };
+    assert.deepEqual(emptyResult, {
+      folderId: 10001,
+      page: 4,
+      pageSize: 20,
+      hasMore: true,
+      emptyPageHasMore: true,
+      resources: [],
+    });
+    const emptyRendered = listVideos.output.render({ folderId: 10001, page: 4 }, emptyResult)[0]?.text ?? "";
+    assert.match(emptyRendered, /本页为空[\s\S]*不会自动翻页/);
+    assert.equal(requests.length, 6);
+    assert.equal(resourceRequests().length, 2);
+    assert.equal(resourceRequests()[1]?.url.searchParams.get("pn"), "4");
+    await assert.rejects(() => listVideos.execute({ folderId: 99999 }, exec()), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "INVALID_INPUT");
+      return true;
+    });
+    assert.equal(resourceRequests().length, 2);
+    assert.equal(requests.length, 8);
+    await assert.rejects(() => listVideos.execute({ folderId: 10001, page: 1.5, mid: 999 }, exec()), /INVALID_INPUT/);
+    assert.equal(requests.length, 8);
+  });
+});
+
+test("发现工具把登录、风控、限流和非法响应作为错误返回，不伪装成空结果", async () => {
+  await withDir(async (cwd) => {
+    const searchHost = fakeHost({ cwd });
+    searchHost.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "safe-error-search" } });
+    const search = createTools({ ctx: searchHost.ctx, config: () => ({}), fetch: (async (url) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      if (requestUrl.pathname === "/x/web-interface/nav") {
+        return json({ code: 0, data: { isLogin: true, wbi_img: searchWbi } });
+      }
+      return new Response("PRIVATE_RISK_BODY", { status: 412, headers: { "content-type": "text/html" } });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_search_videos");
+    assert.ok(search);
+    await assert.rejects(() => search.execute({ keyword: "Rust" }, exec()), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "SIGNATURE_REQUIRED");
+      assert.doesNotMatch(error.message, /PRIVATE_RISK_BODY/);
+      return true;
+    });
+
+    const folderHost = fakeHost({ cwd });
+    folderHost.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "safe-error-folder" } });
+    let folderMode: "login" | "invalid" = "login";
+    const listFolders = createTools({ ctx: folderHost.ctx, config: () => ({}), fetch: (async (url) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      if (requestUrl.pathname === "/x/web-interface/nav") {
+        return json({ code: 0, data: folderMode === "login" ? { isLogin: false } : { isLogin: true, mid: 12345 } });
+      }
+      return json({ code: 0, data: { list: "PRIVATE_INVALID_PAYLOAD" } });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_list_favorite_folders");
+    assert.ok(listFolders);
+    await assert.rejects(() => listFolders.execute({}, exec()), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "AUTH_REQUIRED");
+      assert.doesNotMatch(error.message, /safe-error-folder/);
+      return true;
+    });
+    folderMode = "invalid";
+    await assert.rejects(() => listFolders.execute({}, exec()), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "INVALID_RESPONSE");
+      assert.doesNotMatch(error.message, /PRIVATE_INVALID_PAYLOAD/);
+      return true;
+    });
+
+    const resourcesHost = fakeHost({ cwd });
+    resourcesHost.records.set(COOKIE_KEY, { kind: "grant", payload: { SESSDATA: "safe-error-resource" } });
+    const listResources = createTools({ ctx: resourcesHost.ctx, config: () => ({}), fetch: (async (url) => {
+      const requestUrl = new URL(url instanceof Request ? url.url : url);
+      if (requestUrl.pathname === "/x/web-interface/nav") {
+        return json({ code: 0, data: { isLogin: true, mid: 12345 } });
+      }
+      if (requestUrl.pathname === "/x/v3/fav/folder/created/list-all") {
+        return json({ code: 0, data: { list: [{ id: 10001, title: "我的收藏夹", media_count: 0, attr: 0 }] } });
+      }
+      return json({ code: -412, message: "PRIVATE_RATE_BODY" });
+    }) as typeof fetch }).find((tool) => tool.name === "bilibili_list_favorite_videos");
+    assert.ok(listResources);
+    await assert.rejects(() => listResources.execute({ folderId: 10001 }, exec()), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "RATE_LIMITED");
+      assert.doesNotMatch(error.message, /PRIVATE_RATE_BODY|safe-error-resource/);
+      return true;
+    });
   });
 });
 
