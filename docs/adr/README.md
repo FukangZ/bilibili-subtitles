@@ -28,7 +28,8 @@ ADR（Architecture Decision Record，架构决策记录）保存**作出决策�
 | [0007 Pi 复用宿主能力](0007-pi-host-integration.md) | 为什么复用会话模型、认证与终端，而不另建一套运行环境？ |
 | [0008 dsh 把能力留在服务端](0008-dsh-server-owned-capabilities.md) | 为什么 Cookie、文件与模型调用都在服务端，浏览器只做展示？ |
 | [0009 CLI 独立运行与协议复用](0009-standalone-cli-with-protocol-adapters.md) | 为什么提供通用命令入口，又复用 pi-ai 而不自写协议解析器？ |
-| [0015 Pi 视频搜索要求登录](0015-authenticated-pi-video-search.md) | 为什么即使 WBI 搜索端点支持匿名请求，Pi 搜索仍要求有效登录态？ |
+| [0015 Pi 视频搜索要求登录（已取代）](0015-authenticated-pi-video-search.md) | 为什么 Pi 搜索最初要求有效登录态？ |
+| [0016 所有入口的视频发现统一要求登录](0016-authenticated-video-discovery-across-adapters.md) | 为什么搜索与收藏夹操作在 Pi、dsh 和 CLI 中都要求登录？ |
 
 ## 四、跨入口的安全与可靠性
 

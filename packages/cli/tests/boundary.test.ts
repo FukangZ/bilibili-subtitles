@@ -17,6 +17,11 @@ test("CLI depends on core, pi-ai, and Node while keeping the Pi Agent host optio
   assert.match(skill, /^---\nname: bilibili-subtitles\ndescription: .+\n---/);
   assert.match(skill, /bili-subs download/);
   assert.match(skill, /bili-subs polish/);
+  assert.match(skill, /bili-subs search/);
+  assert.match(skill, /bili-subs favorites list/);
+  assert.match(skill, /bili-subs favorites videos/);
+  assert.match(skill, /hasMore/);
+  assert.match(skill, /只.*BV 号|缺少可用 BV 号/);
   for (const entry of await readdir(path.join(root, "src"), { withFileTypes: true })) {
     assert.ok(entry.isFile(), `新增目录需要加入扫描: ${entry.name}`);
     const text = await readFile(path.join(root, "src", entry.name), "utf8");

@@ -36,6 +36,21 @@ bili-subs download "https://www.bilibili.com/video/BV1EXAMPLE01/" --page 2 --out
 
 下载按中文、英文、其他外语依次自动选轨。分 P 缺少中文字幕时，CLI 会提示轨道降级，并按源语言保存选中的字幕。
 
+### 搜索视频与浏览收藏夹
+
+视频搜索和收藏夹浏览都需要先运行 `bili-subs login`。CLI 使用自己的用户级凭据，不读取 Pi 或 dsh 的登录状态。
+
+```sh
+# 按关键词搜索；支持 totalrank、click、pubdate、dm、stow 排序和逐页读取
+bili-subs search "Rust 教程" --order click --page 1
+
+# 列出当前账号创建的收藏夹，再用目录返回的完整 ID 读取一页资源
+bili-subs favorites list
+bili-subs favorites videos 123456 --page 1
+```
+
+结果以可读文本写到终端。搜索和收藏夹资源命令每次只读取一页；只有结果表明还有后续页时才可按需继续。收藏夹中的记录即使没有可用 BV 号也会保留并标明无法尝试字幕下载。
+
 ### 3. 第二步：润色成文
 
 ```sh
@@ -69,6 +84,9 @@ cp -R "$(npm root -g)/@fukangz/cli-bilibili-subtitles/skills/bilibili-subtitles"
 | :--- | :--- |
 | `bili-subs login` | 在终端显示二维码，用手机 B 站 App 扫码登录 |
 | `bili-subs download <BV号或链接> [--page N] [--out DIR]` | 下载原始字幕；分 P 默认取链接中的 `p` 参数，否则为第 1 P；`--out` 指定输出目录 |
+| `bili-subs search <关键词> [--page N] [--order ORDER]` | 登录后按关键词搜索普通视频；排序可选 `totalrank`、`click`、`pubdate`、`dm`、`stow`，默认 `click` |
+| `bili-subs favorites list` | 登录后列出当前账号创建的收藏夹 |
+| `bili-subs favorites videos <完整收藏夹ID> [--page N]` | 登录后读取指定收藏夹的一页资源 |
 | `bili-subs polish <字幕路径> [--out FILE]` | 把原始字幕润色成 Markdown 文章；`--out` 指定文章路径 |
 | `bili-subs config` | 交互式配置润色用的模型 |
 | `bili-subs config show` | 查看当前配置（API Key 已隐藏） |
