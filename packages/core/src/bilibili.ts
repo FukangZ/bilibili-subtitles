@@ -2,6 +2,7 @@ import { cancelled, isSubtitleError, SubtitleError } from "./errors.js";
 import { isRecord, throwIfCancelled } from "./guards.js";
 import { isChineseLanguage } from "./transcript.js";
 import { parseBilibiliVideoUrl, type VideoUrlFailure } from "./video-url.js";
+import { parseWbiKeys, signWbiQuery } from "./wbi.js";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -140,13 +141,19 @@ export function createBilibiliClient(options: {
       return parseCues(body);
     },
     async getSearchPage(keyword, page, order) {
-      const url = new URL("https://api.bilibili.com/x/web-interface/search/type");
-      url.searchParams.set("search_type", "video");
-      url.searchParams.set("keyword", keyword);
-      url.searchParams.set("page", String(page));
-      url.searchParams.set("page_size", "20");
-      url.searchParams.set("order", order);
-      return getJson(url, false, timeoutMs, "api");
+      const account = await getJson(new URL("https://api.bilibili.com/x/web-interface/nav"), true, timeoutMs);
+      if (!isRecord(account) || account.isLogin !== true) {
+        throw new SubtitleError("AUTH_REQUIRED", "哔哩哔哩登录状态无效，请重新登录后重试");
+      }
+      const keys = parseWbiKeys(account);
+      const url = new URL("https://api.bilibili.com/x/web-interface/wbi/search/type");
+      url.search = signWbiQuery({
+        search_type: "video",
+        keyword,
+        page: String(page),
+        order,
+      }, keys);
+      return getJson(url, true, timeoutMs);
     },
     async getCurrentAccount() {
       return getJson(new URL("https://api.bilibili.com/x/web-interface/nav"), true, timeoutMs);
@@ -325,7 +332,7 @@ function assertBilibiliOk(payload: unknown): unknown {
   if (payload.code === -412 || payload.code === -509) {
     throw new SubtitleError("RATE_LIMITED", "B 站请求触发限流，请稍后重试");
   }
-  throw new SubtitleError("NETWORK_ERROR", `接口返回 ${payload.code}`);
+  throw new SubtitleError("NETWORK_ERROR", "B 站接口返回未知业务错误");
 }
 
 function parseView(data: unknown, expectedBvid: string): ViewData {

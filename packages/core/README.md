@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
 
-这个宿主无关的核心库可以匿名搜索 B 站普通视频（`searchVideos`）、下载已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。
+这个宿主无关的核心库可以通过显式传入的登录 Cookie 搜索 B 站普通视频（`searchVideos`）、下载已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。Pi 扩展与其他集成都基于它构建。
 
 效果示例与各宿主的安装入口见 [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
 
@@ -20,8 +20,8 @@ npm install @fukangz/core-bilibili-subtitles
 
 | 用途 | 运行时导出 | 关联类型 |
 | --- | --- | --- |
-| 视频搜索 | `searchVideos`、`VIDEO_SEARCH_PAGE_SIZE`、`VIDEO_SEARCH_ORDERS` | `SearchVideosResult`、`VideoSearchItem`、`VideoSearchOrder` |
-| 下载 | `downloadSubtitle` | `DownloadResult`、`FetchLike`、`CookieConfig` |
+| 视频搜索 | `searchVideos`、`VIDEO_SEARCH_PAGE_SIZE`、`VIDEO_SEARCH_ORDERS` | `SearchVideosResult`、`VideoSearchItem`、`VideoSearchOrder`、`CookieConfig` |
+| 下载 | `downloadSubtitle` | `DownloadResult`、`FetchLike` |
 | 润色与提示词 | `polishTranscript`、`validateStructure`、`loadPrompts` | `ModelInfo`、`StageClient`、`StageRequest`、`StageResult`、`PolishResult`、`Outline`、`OutlineSection`、`Prompts` |
 | 原始字幕 | `parseTranscriptMarkdown`、`renderTranscriptMarkdown` | `Transcript`、`Segment`、`TrackKind` |
 | 配置 | `loadConfig`、`updateConfigFile` | `AppConfig`、`ConfigFile`、`ConfigSources`、`LoadConfigOptions`、`PolishConfig` |
@@ -40,15 +40,18 @@ npm install @fukangz/core-bilibili-subtitles
 
 ## 视频搜索
 
-`searchVideos` 通过 B 站普通匿名搜索接口查找普通视频，不读取或发送登录 Cookie，也不调用模型。结果中的 `videoCount` 是当前页过滤后、可交给既有视频/字幕流程处理的普通视频数；`totalResults` 是 B 站返回的原始总数，可能包括课程等被过滤结果，两者不能互换。
+`searchVideos` 需要调用方显式传入当前有效的 `CookieConfig`，先访问 `/x/web-interface/nav` 验证 `isLogin` 并取得 WBI key，再对 `/x/web-interface/wbi/search/type` 的查询参数签名。Cookie 只发送给 B 站 API；core 不读取用户凭据文件，也不调用模型。WBI 接口本身可以匿名调用，但 Pi 扩展刻意统一要求登录。结果中的 `videoCount` 是当前页过滤后、可交给既有视频/字幕流程处理的普通视频数；`totalResults` 是 B 站返回的原始总数，可能包括课程等被过滤结果，两者不能互换。
 
 ```ts
 import { searchVideos } from "@fukangz/core-bilibili-subtitles";
 
+// 由适配层从独立、安全的用户凭据存储读取；不要硬编码或写入项目配置。
+const cookie = await readCookieFromSecureCredentialStore();
 const result = await searchVideos({
   keyword: "Rust 入门",
   page: 1,
   order: "click", // 默认值；也可用 totalrank、pubdate、dm、stow
+  cookie,
   fetch: globalThis.fetch,
 });
 
@@ -60,7 +63,7 @@ for (const video of result.videos) {
 
 每页固定为 `VIDEO_SEARCH_PAGE_SIZE`（20）。`keyword` 去除首尾空白，`page` 从 1 开始，排序默认 `click`（最多播放）。搜索结果的标题会移除 B 站高亮 `<em>` 标签，并解码以分号结尾的 HTML 4.01 命名实体（另含 HTML5 的 `apos`）及十进制、十六进制数字字符引用；未知实体名称保留原文。仅保留类型为 `video` 且 BV 号可由既有视频地址解析器接受的条目。标题、简介、作者、封面、时长、发布时间、分类、标签与互动统计按可用字段返回；无法解析的字段省略，不伪造为零。
 
-HTTP 限流、业务风控代码和无效响应会抛出 `SubtitleError`，不会返回看似成功的空列表。错误消息不透传 B 站响应正文；若接口要求登录或额外风险校验，搜索仍保持匿名，并以安全错误说明当前请求无法继续。
+缺少 Cookie 或 `/nav` 未确认登录时会以 `AUTH_REQUIRED` 拒绝搜索；HTTP 限流、业务风控代码和无效响应也会抛出 `SubtitleError`，不会返回看似成功的空列表。错误消息不透传 B 站响应正文或未知业务码。
 
 ## 下载与轨道降级
 

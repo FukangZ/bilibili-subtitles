@@ -3,36 +3,29 @@
 | 项目 | 说明 |
 | --- | --- |
 | 用途 | 按关键词分页搜索视频，获取标题、作者、播放量等元数据 |
-| 认证 | 普通路径可匿名查询；WBI 路径是否允许匿名未验证，签名与登录彼此独立 |
-| 签名 | 普通路径无签名；WBI 路径必需 WBI 签名（算法与验证样本见 [公共约定](bilibili-web-common.md#4-wbi-查询参数签名)） |
+| 认证 | 可选；WBI 签名与登录态彼此独立，支持匿名查询 |
+| 签名 | 必需 WBI 签名（需先调 `/x/web-interface/nav` 获取 `wbi_img`，算法与验证样本见 [公共约定](bilibili-web-common.md#4-wbi-查询参数签名)） |
 | 公共约定 | 公共信封、请求头与状态码见 [公共约定](bilibili-web-common.md) |
 
 ---
 
 ## 1. 协议全貌与关键现象
 
-### 两条请求路径
+### 请求流程
 
-视频搜索存在两条独立路径，均访问 `https://api.bilibili.com` 并传 `search_type=video`，每次请求返回一页，响应结构相同：
+视频搜索通过 `https://api.bilibili.com` 的 WBI 签名接口按页查询：先调用 `GET /x/web-interface/nav` 获取 `wbi_img` 签名材料，按规则计算 `wts` 与 `w_rid` 后，再请求 `GET /x/web-interface/wbi/search/type`（传 `search_type=video`），每次请求返回一页结果。
 
-| 路径 | 端点 | 签名要求 | 说明 |
-| --- | --- | --- | --- |
-| 普通路径 | `GET /x/web-interface/search/type` | 无 | 单步查询，可匿名调用 |
-| WBI 路径 | `GET /x/web-interface/wbi/search/type` | 必需 `wts` + `w_rid` | 需先调 `/x/web-interface/nav` 取 `wbi_img` 再签名 |
-
-签名与登录彼此独立：普通路径可匿名查询，不能据此推断 WBI 路径也允许匿名查询。两条路径均可携带 `User-Agent`、`Referer: https://www.bilibili.com/` 与登录 Cookie。
+WBI 签名与登录态彼此独立，接口支持匿名查询，也可按需附带登录 Cookie；常规请求头见 [公共约定第 1 节](bilibili-web-common.md#1-主机分类与响应格式)。
 
 ```mermaid
 flowchart TD
-    In["输入：keyword + page + 可选 order"]
+    In["输入：keyword + page + 可选 order（Cookie 可选）"]
 
-    In --> Plain["普通路径：GET /x/web-interface/search/type"]
-    In --> Nav["WBI 路径 1：GET /x/web-interface/nav 取 wbi_img"]
+    In --> Nav["GET /x/web-interface/nav 取 wbi_img"]
     Nav --> Sign["计算 wts 与 w_rid 签名"]
-    Sign --> Wbi["WBI 路径 2：GET /x/web-interface/wbi/search/type"]
+    Sign --> Wbi["GET /x/web-interface/wbi/search/type"]
 
-    Plain --> Resp["统一搜索响应 data"]
-    Wbi --> Resp
+    Wbi --> Resp["搜索响应 data"]
 
     Resp --> Page["分页字段：page / pagesize / numPages / numResults"]
     Resp --> Items["result[] 原始条目：混排 video 普通视频与 ketang 课程"]
@@ -52,20 +45,19 @@ flowchart TD
 
 ## 2. 接口请求与响应格式
 
-### 2.1 按关键词搜索一页视频
+### 2.1 获取 WBI 签名材料
 
-- 普通路径：`GET https://api.bilibili.com/x/web-interface/search/type` ｜认证：可选（可匿名查询）｜签名：无
-- WBI 路径：`GET https://api.bilibili.com/x/web-interface/wbi/search/type` ｜认证：未知（可附 Cookie）｜签名：必需（见 [公共约定第 4 节](bilibili-web-common.md#4-wbi-查询参数签名)）
+`GET https://api.bilibili.com/x/web-interface/nav` ｜认证：可选（仅取签名材料可匿名）｜签名：无
+
+完整请求、响应示例与 TS 结构见 [公共约定第 3 节](bilibili-web-common.md#3-公共接口账户状态与-wbi-材料xweb-interfacenav)。本流程使用 `data.wbi_img` 计算 WBI 签名。
+
+### 2.2 按关键词搜索一页视频
+
+`GET https://api.bilibili.com/x/web-interface/wbi/search/type` ｜认证：可选（可匿名查询）｜签名：必需（见 [公共约定第 4 节](bilibili-web-common.md#4-wbi-查询参数签名)）
 
 #### 请求示例
 
-普通路径（关键词 `Rust`，第 1 页）：
-
-```http
-GET https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=Rust&page=1&page_size=20
-```
-
-WBI 路径（`wts` 与 `w_rid` 为占位符，生成规则见 [公共约定第 4 节](bilibili-web-common.md#4-wbi-查询参数签名)）：
+`wts` 与 `w_rid` 为占位符，生成规则见 [公共约定第 4 节](bilibili-web-common.md#4-wbi-查询参数签名)：
 
 ```http
 GET https://api.bilibili.com/x/web-interface/wbi/search/type?keyword=Rust&order=totalrank&page=1&search_type=video&wts=<秒级时间戳>&w_rid=<签名值>
@@ -78,10 +70,10 @@ GET https://api.bilibili.com/x/web-interface/wbi/search/type?keyword=Rust&order=
 | `search_type` | `string` | 必填 | 视频搜索传 `video`（响应仍可能混入课程） |
 | `keyword` | `string` | 必填 | 搜索关键词；中文等非 ASCII 字符按 UTF-8 编码 |
 | `page` | `number` | 必填 | 搜索页码，从 `1` 开始，与视频分 P 无关 |
-| `page_size` | `number` | 可选 | 请求每页条数；普通路径常见传 `20`，签名路径可省略；实际页大小由响应 `pagesize` 给出 |
+| `page_size` | `number` | 可选 | 请求每页条数；可省略，实际页大小由响应 `pagesize` 给出 |
 | `order` | `string` | 可选 | 已知排序值：`totalrank`（综合）、`click`（最多点击）、`pubdate`（最新发布）、`dm`（最多弹幕）、`stow`（最多收藏） |
-| `wts` | `number` | WBI 必填 | Unix 秒级时间戳（参与签名） |
-| `w_rid` | `string` | WBI 必填 | 小写十六进制 MD5 签名值（附加在已编码查询串末尾） |
+| `wts` | `number` | 必填 | Unix 秒级时间戳（参与签名） |
+| `w_rid` | `string` | 必填 | 小写十六进制 MD5 签名值（附加在已编码查询串末尾） |
 
 #### 响应示例（虚构数据，展示同页的视频和课程）
 
@@ -201,6 +193,6 @@ interface SearchResultItem {
 
 | 项目 | 已知边界 |
 | --- | --- |
-| WBI 路径线上行为与匿名权限 | 未在线验证 |
+| 匿名查询与风控策略 | 接口支持匿名查询，但匿名权限与风控策略可能随服务端调整而变化 |
 | 深分页拦截与页数上限 | 深分页可能返回 HTTP 412 与拦截 HTML，触发原因及通用页数上限未知 |
 | `data.next` 末页取值 | 第 1 页常见返回 `2`，末页取值未核实 |
