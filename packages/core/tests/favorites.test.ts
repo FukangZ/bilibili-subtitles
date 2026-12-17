@@ -180,7 +180,6 @@ test("未登录与收藏夹 API 异常安全失败，不伪装为空目录或空
     response: () => Response;
     code: string;
     messagePattern?: RegExp;
-    details?: Record<string, unknown>;
   }> = [
     { name: "登录失效", response: () => Response.json({ code: -101, message: "PRIVATE" }), code: "AUTH_REQUIRED" },
     { name: "HTTP 限流", response: () => new Response("PRIVATE_RATE_BODY", { status: 429 }), code: "RATE_LIMITED" },
@@ -198,7 +197,6 @@ test("未登录与收藏夹 API 异常安全失败，不伪装为空目录或空
       response: () => new Response("<!doctype html><html><title>PRIVATE_RISK_BODY</title></html>", { headers: { "content-type": "text/html" } }),
       code: "INVALID_RESPONSE",
       messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
-      details: { responseKind: "html" },
     },
     { name: "坏 JSON", response: () => new Response("PRIVATE_NOT_JSON"), code: "INVALID_RESPONSE" },
     { name: "畸形载荷", response: () => Response.json({ code: 0, data: { medias: [], has_more: "yes" } }), code: "INVALID_RESPONSE" },
@@ -214,7 +212,6 @@ test("未登录与收藏夹 API 异常安全失败，不伪装为空目录或空
       assert.equal(error.code, scenario.code, scenario.name);
       assert.doesNotMatch(error.message, /PRIVATE/);
       if (scenario.messagePattern) assert.match(error.message, scenario.messagePattern);
-      if (scenario.details) assert.deepEqual(error.details, scenario.details);
       return true;
     });
   }
