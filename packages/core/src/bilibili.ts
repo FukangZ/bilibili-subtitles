@@ -205,7 +205,6 @@ export function createBilibiliClient(options: {
             throw new SubtitleError(
               "INVALID_RESPONSE",
               "B 站 API 返回了 HTML 页面，可能是风险控制或网关拦截",
-              { responseKind: "html" },
             );
           }
           throw new SubtitleError("INVALID_RESPONSE", `响应不是 JSON：${url.hostname}${url.pathname}`);
