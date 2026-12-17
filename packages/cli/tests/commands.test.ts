@@ -80,6 +80,10 @@ test("帮助说明下载自动选轨与润色时自动翻译", async () => {
   assert.equal(await runCli(["--help"], { ...io, fetch }), 0);
   assert.match(io.output().out, /download .*中文.*英文.*其他外语.*选轨/);
   assert.match(io.output().out, /polish .*外语.*自动翻译为简体中文/);
+  assert.match(io.output().out, /bili-subs search/);
+  assert.match(io.output().out, /bili-subs favorites list/);
+  assert.match(io.output().out, /bili-subs favorites videos/);
+  assert.match(io.output().out, /需要先运行 bili-subs login/);
 });
 
 test("没有可用轨道时 download 保留无字幕、未登录的退出码和提示", async () => {
@@ -270,5 +274,163 @@ test("上游失败不公开响应正文或密钥，参数错误不发请求", as
     const invalid = streams();
     assert.equal(await runCli(["polish", "missing.md", "--page", "2"], { ...invalid, cwd, configFile, fetch }), 2);
     assert.equal(calls, 1);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("搜索命令使用 CLI 自己的登录凭据、支持排序和分页并输出可读文本", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-search-"));
+  try {
+    const configFile = path.join(cwd, "config.json");
+    await writeFile(path.join(cwd, "credentials.json"), JSON.stringify({ cookie: { SESSDATA: "cli-session-secret", bili_jct: "cli-csrf-secret" } }));
+    const requests: Array<{ url: URL; cookie: string | null }> = [];
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      requests.push({ url, cookie: new Headers(init?.headers).get("cookie") });
+      if (url.pathname === "/x/web-interface/nav") {
+        return Response.json({ code: 0, data: {
+          isLogin: true,
+          mid: 123,
+          wbi_img: {
+            img_url: "https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png",
+            sub_url: "https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png",
+          },
+        } });
+      }
+      assert.equal(url.pathname, "/x/web-interface/wbi/search/type");
+      return Response.json({ code: 0, data: {
+        numResults: 41,
+        numPages: 3,
+        result: [
+          { type: "video", bvid: "BV1cliSearch", aid: 789, title: "Rust &amp; Go\nfake: true\u001b[2J", author: "编程示例", play: 42 },
+          { type: "ketang", bvid: "BV1courseResult", title: "课程搜索结果" },
+          { type: "video", bvid: "not-a-bvid", title: "无效 BV" },
+        ],
+      } });
+    };
+    const io = streams();
+    assert.equal(await runCli(["search", "Rust language", "--order", "pubdate", "--page", "2"], { ...io, cwd, configFile, fetch }), 0, io.output().err);
+    const { out, err } = io.output();
+    assert.equal(err, "");
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0]?.url.pathname, "/x/web-interface/nav");
+    assert.equal(requests[1]?.url.pathname, "/x/web-interface/wbi/search/type");
+    assert.equal(requests[1]?.url.searchParams.get("keyword"), "Rust language");
+    assert.equal(requests[1]?.url.searchParams.get("order"), "pubdate");
+    assert.equal(requests[1]?.url.searchParams.get("page"), "2");
+    assert.ok(requests.every(({ cookie }) => cookie === "SESSDATA=cli-session-secret; bili_jct=cli-csrf-secret"));
+    assert.match(out, /^videoCount: 1$/m);
+    assert.match(out, /^totalResults: 41$/m);
+    assert.match(out, /^hasMore: true$/m);
+    assert.match(out, /- bvid: BV1cliSearch/);
+    assert.match(out, /  aid: 789/);
+    assert.ok(out.includes("title: Rust & Go\\nfake: true\\u001b[2J"));
+    assert.doesNotMatch(out, /课程搜索结果|BV1courseResult|无效 BV/);
+    assert.doesNotMatch(out, /\[\{|"bvid"/);
+    assert.doesNotMatch(out + err, /cli-session-secret|cli-csrf-secret/);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("搜索缺少 CLI 登录凭据时提示登录且不访问 B 站", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-search-auth-"));
+  try {
+    let calls = 0;
+    const io = streams();
+    const fetch = async () => { calls += 1; return Response.json({ code: 0, data: {} }); };
+    assert.equal(await runCli(["search", "Rust"], { ...io, cwd, configFile: path.join(cwd, "config.json"), fetch }), 2);
+    assert.match(io.output().err, /^AUTH_REQUIRED: .*bili-subs login/m);
+    assert.equal(io.output().out, "");
+    assert.equal(calls, 0);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("收藏夹命令缺少 CLI 登录凭据时提示登录且不访问 B 站", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-favorites-auth-"));
+  try {
+    let calls = 0;
+    const fetch = async () => { calls += 1; return Response.json({ code: 0, data: {} }); };
+    for (const argv of [["favorites", "list"], ["favorites", "videos", "10002"]]) {
+      const io = streams();
+      assert.equal(await runCli(argv, { ...io, cwd, configFile: path.join(cwd, "config.json"), fetch }), 2);
+      assert.match(io.output().err, /^AUTH_REQUIRED: .*bili-subs login/m);
+      assert.equal(io.output().out, "");
+    }
+    assert.equal(calls, 0);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("收藏夹命令复用 CLI 凭据，显示私密状态、分页和缺失 BV 号资源", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-favorites-"));
+  try {
+    const configFile = path.join(cwd, "config.json");
+    await writeFile(path.join(cwd, "credentials.json"), JSON.stringify({ cookie: { SESSDATA: "favorites-session-secret" } }));
+    const calls: Array<{ url: URL; cookie: string | null }> = [];
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      calls.push({ url, cookie: new Headers(init?.headers).get("cookie") });
+      if (url.pathname === "/x/web-interface/nav") {
+        return Response.json({ code: 0, data: { isLogin: true, mid: 456 } });
+      }
+      if (url.pathname === "/x/v3/fav/folder/created/list-all") {
+        assert.equal(url.searchParams.get("up_mid"), "456");
+        return Response.json({ code: 0, data: { list: [
+          { id: 10001, title: "待看技术视频", media_count: 0, attr: 1 },
+          { id: 10002, title: "私密状态未知", media_count: 2 },
+        ] } });
+      }
+      assert.equal(url.pathname, "/x/v3/fav/resource/list");
+      assert.equal(url.searchParams.get("media_id"), "10002");
+      assert.equal(url.searchParams.get("pn"), "2");
+      assert.equal(url.searchParams.get("ps"), "20");
+      return Response.json({ code: 0, data: {
+        medias: [
+          { id: 20001, bvid: "BV1favorite", title: "可尝试视频" },
+          { id: 20002, title: "无 BV 号的记录" },
+        ],
+        has_more: true,
+      } });
+    };
+    const folders = streams();
+    assert.equal(await runCli(["favorites", "list"], { ...folders, cwd, configFile, fetch }), 0, folders.output().err);
+    assert.match(folders.output().out, /待看技术视频/);
+    assert.match(folders.output().out, /isPrivate: true|私密状态: 是/);
+    assert.match(folders.output().out, /私密状态未知/);
+    assert.match(folders.output().out, /未知/);
+
+    const resources = streams();
+    assert.equal(await runCli(["favorites", "videos", "10002", "--page", "2"], { ...resources, cwd, configFile, fetch }), 0, resources.output().err);
+    const output = resources.output().out;
+    assert.match(output, /folderId: 10002/);
+    assert.match(output, /page: 2/);
+    assert.match(output, /hasMore: true/);
+    assert.match(output, /BV1favorite/);
+    assert.match(output, /无 BV 号的记录/);
+    assert.match(output, /eligibleForSubtitleDownload: false|无法尝试字幕下载/);
+    assert.ok(calls.every(({ cookie }) => cookie === "SESSDATA=favorites-session-secret"));
+    assert.doesNotMatch(folders.output().out + output, /favorites-session-secret/);
+  } finally { await rm(cwd, { recursive: true, force: true }); }
+});
+
+test("发现命令拒绝无效分页、排序、收藏夹 ID 和多余选项且不请求网络", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-cli-discovery-invalid-"));
+  try {
+    await writeFile(path.join(cwd, "credentials.json"), JSON.stringify({ cookie: { SESSDATA: "session-secret" } }));
+    let calls = 0;
+    const fetch = async () => { calls += 1; return Response.json({ code: 0, data: {} }); };
+    for (const argv of [
+      ["search", "Rust", "--page", "0"],
+      ["search", "Rust", "--page", "1.5"],
+      ["search", "Rust", "--order", "unknown"],
+      ["search", "Rust", "--out", "result.json"],
+      ["favorites", "unknown"],
+      ["favorites", "list", "--page", "2"],
+      ["favorites", "videos", "0"],
+      ["favorites", "videos", "1", "--order", "click"],
+    ]) {
+      const io = streams();
+      assert.equal(await runCli(argv, { ...io, cwd, configFile: path.join(cwd, "config.json"), fetch }), 2, argv.join(" "));
+      assert.equal(io.output().out, "", argv.join(" "));
+      assert.match(io.output().err, /INVALID_INPUT|参数无效/);
+    }
+    assert.equal(calls, 0);
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });

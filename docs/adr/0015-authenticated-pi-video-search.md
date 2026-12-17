@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0016
 ---
 
 # Pi 视频搜索要求当前登录态
@@ -27,3 +27,7 @@ Pi 视频搜索要求有效的 B 站登录态。Pi 适配器从独立的用户�
 - core 只接收适配器显式提供的 `CookieConfig`，不读取 Pi/CLI/dsh 凭据文件；各宿主继续拥有各自的凭据管理方式。
 - 只有当前 Pi 扩展暴露此搜索工具；其他适配器若将来暴露 core 搜索 API，需自行决定其认证交互，但必须遵守 core 的显式凭据接口。
 - 搜索错误不得透出响应正文或未知业务码；认证失败通过 `AUTH_REQUIRED` 交给宿主提示 `/bilibili-login`。
+
+## 后续
+
+本记录原先只决定 Pi 的搜索认证策略。跨入口统一认证的后续决定见 [ADR-0016](0016-authenticated-video-discovery-across-adapters.md)；本记录保留当时的背景与论证。
