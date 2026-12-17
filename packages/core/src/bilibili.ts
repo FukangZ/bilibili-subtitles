@@ -71,6 +71,9 @@ export interface BilibiliClient {
   getPlayer(bvid: string, cid: number): Promise<{ tracks: SubtitleTrack[]; loginRequired: boolean }>;
   getSubtitle(url: string): Promise<SubtitleCue[]>;
   getSearchPage(keyword: string, page: number, order: string): Promise<unknown>;
+  getCurrentAccount(): Promise<unknown>;
+  getCreatedFavoriteFolders(mid: number): Promise<unknown>;
+  getFavoriteFolderResources(folderId: number, page: number): Promise<unknown>;
 }
 
 export function parseVideoSource(source: string): { bvid: string; page?: number } {
@@ -144,6 +147,22 @@ export function createBilibiliClient(options: {
       url.searchParams.set("page_size", "20");
       url.searchParams.set("order", order);
       return getJson(url, false, timeoutMs, "api");
+    },
+    async getCurrentAccount() {
+      return getJson(new URL("https://api.bilibili.com/x/web-interface/nav"), true, timeoutMs);
+    },
+    async getCreatedFavoriteFolders(mid) {
+      const url = new URL("https://api.bilibili.com/x/v3/fav/folder/created/list-all");
+      url.searchParams.set("up_mid", String(mid));
+      return getJson(url, true, timeoutMs);
+    },
+    async getFavoriteFolderResources(folderId, page) {
+      const url = new URL("https://api.bilibili.com/x/v3/fav/resource/list");
+      url.searchParams.set("media_id", String(folderId));
+      url.searchParams.set("pn", String(page));
+      url.searchParams.set("ps", "20");
+      url.searchParams.set("platform", "web");
+      return getJson(url, true, timeoutMs);
     },
   };
 
@@ -278,17 +297,16 @@ function assertBilibiliOk(payload: unknown): unknown {
     throw new SubtitleError("INVALID_RESPONSE", "接口响应缺少 code");
   }
   if (payload.code === 0) return payload.data;
-  const message = typeof payload.message === "string" ? payload.message : "接口返回失败";
   if (payload.code === -101 || payload.code === -403) {
     throw new SubtitleError("AUTH_REQUIRED", "需要登录或更新哔哩哔哩 Cookie");
   }
-  if (payload.code === -404) throw new SubtitleError("INVALID_INPUT", "视频不存在或不可见");
-  if (payload.code === -400) throw new SubtitleError("INVALID_INPUT", "视频请求参数被拒绝");
+  if (payload.code === -404) throw new SubtitleError("INVALID_INPUT", "目标资源不存在或不可见");
+  if (payload.code === -400) throw new SubtitleError("INVALID_INPUT", "B 站拒绝了请求参数");
   if (payload.code === -352) {
-    throw new SubtitleError("SIGNATURE_REQUIRED", "播放器接口拒绝了未签名请求，当前版本还没有 WBI 签名");
+    throw new SubtitleError("SIGNATURE_REQUIRED", "B 站接口触发风险校验或要求签名，当前版本无法完成此请求");
   }
   if (payload.code === -412 || payload.code === -509) {
-    throw new SubtitleError("RATE_LIMITED", message);
+    throw new SubtitleError("RATE_LIMITED", "B 站请求触发限流，请稍后重试");
   }
   throw new SubtitleError("NETWORK_ERROR", `接口返回 ${payload.code}`);
 }

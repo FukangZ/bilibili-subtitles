@@ -25,7 +25,7 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
     on() {},
   } as unknown as ExtensionAPI);
   assert.deepEqual(commands, ["bilibili-login"]);
-  assert.equal(tools.length, 3);
+  assert.equal(tools.length, 5);
   const download = tools.find((tool) => tool.name === "bilibili_download_subtitle");
   const polish = tools.find((tool) => tool.name === "bilibili_polish_subtitle");
   const search = tools.find((tool) => tool.name === "bilibili_search_videos");
@@ -170,6 +170,175 @@ test("Pi 搜索工具向调用方传递安全、可操作的搜索错误", async
       return true;
     },
   );
+});
+
+test("Pi 收藏夹工具只接受完整收藏夹 ID 与页码，并使用现有用户级 Cookie", async () => {
+  const agentDir = await mkdtemp(path.join(tmpdir(), "bili-favorites-tool-"));
+  const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+  const urls: string[] = [];
+  const cookies: Array<string | null> = [];
+  try {
+    await writeFile(
+      path.join(agentDir, "bilibili-subtitles.credentials.json"),
+      JSON.stringify({ cookie: { SESSDATA: "favorite-session" } }),
+    );
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, {
+      agentDir,
+      fetch: async (url, init) => {
+        urls.push(url);
+        cookies.push(new Headers(init?.headers).get("cookie"));
+        const pathname = new URL(url).pathname;
+        if (pathname === "/x/web-interface/nav") {
+          return Response.json({ code: 0, data: { isLogin: true, mid: 12345 } });
+        }
+        if (pathname === "/x/v3/fav/folder/created/list-all") {
+          return Response.json({
+            code: 0,
+            data: { list: [{ id: 10001, fid: 100, attr: 1, title: "私密收藏", media_count: 1 }] },
+          });
+        }
+        assert.equal(pathname, "/x/v3/fav/resource/list");
+        return Response.json({
+          code: 0,
+          data: {
+            info: { id: 10001 },
+            has_more: false,
+            medias: [
+              { id: 20001, bvid: "BV1favorite", title: "字幕候选" },
+              { id: 20002, title: "没有 BV 号" },
+            ],
+          },
+        });
+      },
+    });
+
+    const listFolders = tools.get("bilibili_list_favorite_folders");
+    const listVideos = tools.get("bilibili_list_favorite_videos");
+    assert.ok(listFolders);
+    assert.ok(listVideos);
+    const folderParameters = listFolders.parameters as { properties: Record<string, unknown> };
+    const videoParameters = listVideos.parameters as { properties: Record<string, unknown> };
+    assert.deepEqual(Object.keys(folderParameters.properties), []);
+    assert.deepEqual(Object.keys(videoParameters.properties), ["folderId", "page"]);
+    assert.equal(videoParameters.properties.cookie, undefined);
+    assert.equal(videoParameters.properties.uid, undefined);
+    assert.equal(videoParameters.properties.mid, undefined);
+    assert.equal(videoParameters.properties.fid, undefined);
+
+    const folderResult = await listFolders.execute(
+      "favorite-folders",
+      {},
+      undefined,
+      undefined,
+      { cwd: agentDir } as Parameters<typeof listFolders.execute>[4],
+    );
+    assert.deepEqual(folderResult.details, {
+      folders: [{ id: 10001, title: "私密收藏", mediaCount: 1, isPrivate: true }],
+    });
+    assert.match(folderResult.content.map((block) => block.type === "text" ? block.text : "").join("\n"), /私密收藏.*完整 ID：10001.*资源数快照：1.*私密/);
+
+    const videoResult = await listVideos.execute(
+      "favorite-videos",
+      { folderId: 10001, page: 2 },
+      undefined,
+      undefined,
+      { cwd: agentDir } as Parameters<typeof listVideos.execute>[4],
+    );
+    assert.deepEqual(videoResult.details, {
+      folderId: 10001,
+      page: 2,
+      pageSize: 20,
+      hasMore: false,
+      emptyPageHasMore: false,
+      resources: [
+        { id: 20001, bvid: "BV1favorite", title: "字幕候选", eligibleForSubtitleDownload: true },
+        {
+          id: 20002,
+          title: "没有 BV 号",
+          eligibleForSubtitleDownload: false,
+          subtitleDownloadUnavailableReason: "缺少可用 BV 号，无法尝试字幕下载",
+        },
+      ],
+    });
+    const rendered = videoResult.content.map((block) => block.type === "text" ? block.text : "").join("\n");
+    assert.match(rendered, /收藏夹完整 ID：10001/);
+    assert.match(rendered, /字幕下载尝试：可/);
+    assert.match(rendered, /没有 BV 号[\s\S]*字幕下载尝试：不可/);
+    assert.equal(urls.length, 3);
+    assert.deepEqual(cookies, ["SESSDATA=favorite-session", "SESSDATA=favorite-session", "SESSDATA=favorite-session"]);
+    assert.equal(new URL(urls[1]!).searchParams.get("up_mid"), "12345");
+    assert.equal(new URL(urls[2]!).searchParams.get("media_id"), "10001");
+    assert.doesNotMatch(JSON.stringify([folderResult, videoResult]), /favorite-session/);
+  } finally {
+    await rm(agentDir, { recursive: true, force: true });
+  }
+});
+
+test("Pi 收藏夹工具在缺少凭据时给出登录指引且不发请求", async () => {
+  const agentDir = await mkdtemp(path.join(tmpdir(), "bili-favorites-no-cookie-"));
+  const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
+  let requests = 0;
+  try {
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, { agentDir, fetch: async () => {
+      requests += 1;
+      return Response.json({ code: 0, data: {} });
+    } });
+    const listFolders = tools.get("bilibili_list_favorite_folders");
+    assert.ok(listFolders);
+    await assert.rejects(
+      () => listFolders.execute("favorite-auth", {}, undefined, undefined, { cwd: agentDir } as Parameters<typeof listFolders.execute>[4]),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /AUTH_REQUIRED/);
+        assert.match(error.message, /\/bilibili-login/);
+        return true;
+      },
+    );
+    assert.equal(requests, 0);
+
+    await writeFile(
+      path.join(agentDir, "bilibili-subtitles.credentials.json"),
+      JSON.stringify({ cookie: { SESSDATA: "expired-session" } }),
+    );
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, {
+      agentDir,
+      fetch: async () => {
+        requests += 1;
+        return Response.json({ code: -101, message: "PRIVATE_UPSTREAM_MESSAGE" });
+      },
+    });
+    await assert.rejects(
+      () => tools.get("bilibili_list_favorite_folders")!.execute(
+        "favorite-expired-auth",
+        {},
+        undefined,
+        undefined,
+        { cwd: agentDir } as Parameters<typeof listFolders.execute>[4],
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /AUTH_REQUIRED/);
+        assert.match(error.message, /\/bilibili-login/);
+        assert.doesNotMatch(error.message, /PRIVATE_UPSTREAM_MESSAGE|expired-session/);
+        return true;
+      },
+    );
+    assert.equal(requests, 1);
+  } finally {
+    await rm(agentDir, { recursive: true, force: true });
+  }
 });
 
 test("Pi 下载英文轨道并经现有润色工具交付自动翻译提示", async () => {
