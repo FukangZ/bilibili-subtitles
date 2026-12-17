@@ -19,12 +19,18 @@ async function download(input: Pick<Parameters<typeof downloadSubtitle>[0], "fet
   }
 }
 
-test("HTTP 限流、服务异常和网络错误重试两次，业务错误和坏 JSON 不重试", async () => {
+test("限流、风险拦截、服务异常和网络错误按类别重试，坏 JSON 不重试", async () => {
   const cases = [
-    ...[412, 429, 500, 503].map((status) => ({
+    {
+      name: "HTTP 412 安全拦截",
+      respond: () => new Response(null, { status: 412 }),
+      code: "SIGNATURE_REQUIRED",
+      attempts: 1,
+    },
+    ...[429, 500, 503].map((status) => ({
       name: `HTTP ${status}`,
       respond: () => new Response(null, { status }),
-      code: status < 500 ? "RATE_LIMITED" : "NETWORK_ERROR",
+      code: status === 429 ? "RATE_LIMITED" : "NETWORK_ERROR",
       attempts: 3,
     })),
     { name: "network", respond: () => { throw new Error("private network detail"); }, code: "NETWORK_ERROR", attempts: 3 },
@@ -32,6 +38,12 @@ test("HTTP 限流、服务异常和网络错误重试两次，业务错误和坏
     ...[[-101, "AUTH_REQUIRED"], [-403, "AUTH_REQUIRED"], [-352, "SIGNATURE_REQUIRED"], [-412, "RATE_LIMITED"], [-509, "RATE_LIMITED"]].map(([code, expected]) => ({
       name: `business ${code}`, respond: () => Response.json({ code }), code: expected, attempts: 1,
     })),
+    {
+      name: "risk-control HTML",
+      respond: () => new Response("<!doctype html><html><title>blocked</title></html>", { headers: { "content-type": "text/html" } }),
+      code: "SIGNATURE_REQUIRED",
+      attempts: 1,
+    },
     { name: "invalid JSON", respond: () => new Response("not JSON"), code: "INVALID_RESPONSE", attempts: 1 },
     { name: "missing code", respond: () => Response.json({}), code: "INVALID_RESPONSE", attempts: 1 },
   ];
