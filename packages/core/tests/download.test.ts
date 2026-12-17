@@ -546,6 +546,30 @@ test("字幕不能跳到任意主机，接口签名错误单独报告", async ()
   });
 });
 
+test("字幕 CDN 的 HTTP 412 不被误判为 B 站 API 风险拦截", async () => {
+  await withDir(async (cwd) => {
+    const fetch = async (url: string) => {
+      if (url.includes("/view?")) return json(view([{ cid: 11, page: 1, part: "上", duration: 1 }]));
+      if (url.includes("/wbi/v2")) {
+        return json(player([track({ subtitle_url: "https://aisubtitle.hdslb.com/a.json" })]));
+      }
+      return new Response("<!doctype html><html>PRIVATE_CDN_BODY</html>", {
+        status: 412,
+        headers: { "content-type": "text/html" },
+      });
+    };
+    await assert.rejects(
+      () => downloadSubtitle({ source: "BV1test", cwd, config: config(), fetch: fetch as typeof fetch, queue: passthroughQueue }),
+      (error: unknown) => {
+        assert.ok(isSubtitleError(error));
+        assert.equal(error.code, "NETWORK_ERROR");
+        assert.doesNotMatch(error.message, /PRIVATE_CDN_BODY|风险校验/);
+        return true;
+      },
+    );
+  });
+});
+
 test("瞬时 500 会重试，404 不重试", async () => {
   let views = 0;
   const fetch = async (url: string) => {

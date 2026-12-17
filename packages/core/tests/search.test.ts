@@ -175,6 +175,7 @@ test("B 站搜索失败或响应结构异常不会伪装为空结果", async () 
     response: () => Response;
     code: string;
     messagePattern?: RegExp;
+    details?: Record<string, unknown>;
   }> = [
     { name: "HTTP 限流", response: () => new Response("RISK_CONTROL_BODY", { status: 429 }), code: "RATE_LIMITED", messagePattern: /稍后重试/ },
     {
@@ -188,7 +189,13 @@ test("B 站搜索失败或响应结构异常不会伪装为空结果", async () 
     { name: "业务风控", response: () => Response.json({ code: -352, message: "PRIVATE_UPSTREAM_MESSAGE" }), code: "SIGNATURE_REQUIRED" },
     { name: "未知业务错误", response: () => Response.json({ code: 987654, message: "PRIVATE_UNKNOWN_ERROR" }), code: "NETWORK_ERROR" },
     { name: "错误的结果列表", response: () => Response.json({ code: 0, data: { result: null } }), code: "INVALID_RESPONSE" },
-    { name: "未知 HTML 响应", response: () => new Response("<html>PRIVATE_RISK_PAGE</html>"), code: "INVALID_RESPONSE" },
+    {
+      name: "未知 HTML 响应",
+      response: () => new Response("<html>PRIVATE_RISK_PAGE</html>"),
+      code: "INVALID_RESPONSE",
+      messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
+      details: { responseKind: "html" },
+    },
   ];
   for (const scenario of cases) {
     await assert.rejects(() => searchVideos({
@@ -200,6 +207,7 @@ test("B 站搜索失败或响应结构异常不会伪装为空结果", async () 
       assert.equal(error.code, scenario.code, scenario.name);
       assert.doesNotMatch(error.message, /PRIVATE_UPSTREAM_MESSAGE|PRIVATE_UNKNOWN_ERROR|987654|PRIVATE_RISK_PAGE|RISK_CONTROL_BODY/);
       if (scenario.messagePattern) assert.match(error.message, scenario.messagePattern);
+      if (scenario.details) assert.deepEqual(error.details, scenario.details);
       return true;
     });
   }
