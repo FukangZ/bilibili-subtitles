@@ -4,10 +4,10 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/pi-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/pi-bilibili-subtitles)
 
-这个 Pi 扩展可匿名搜索哔哩哔哩（B 站）普通视频、浏览当前登录账号自建的收藏夹，也可基于视频已有的字幕切分章节、修顺台词，生成带原片跳转链接的 Markdown 全文。外语字幕在润色时自动译为简体中文。
+这个 Pi 扩展可用当前登录账号搜索哔哩哔哩（B 站）普通视频、浏览自建收藏夹，也可基于视频已有的字幕切分章节、修顺台词，生成带原片跳转链接的 Markdown 全文。外语字幕在润色时自动译为简体中文。
 
 - **两步完成**：先下载原始字幕，再润色成文。下载不调用模型；润色时调用当前 Pi 会话模型（或你指定的模型）。只需要原始字幕时可以停在第一步。
-- **匿名视频搜索**：`bilibili_search_videos` 按关键词返回可处理的 BV 号、视频元数据与分页状态，不需要登录、不会发送 Cookie，也不调用模型。
+- **登录态视频搜索**：`bilibili_search_videos` 要求当前 B 站登录有效，按关键词返回可处理的 BV 号、视频元数据与分页状态；使用 WBI 签名，Cookie 只发送给 B 站 API，不调用模型。
 - **浏览自建收藏夹**：`bilibili_list_favorite_folders` 列出当前账号创建的收藏夹；`bilibili_list_favorite_videos` 按完整收藏夹 ID 读取单页资源，每页 20 条，不自动翻页。没有可用 BV 号的条目仍会显示，但不能尝试下载字幕。
 - **效果预览**：原始字幕与润色文章的完整对比示例见[项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md#你能拿到什么从碎台词到可读文章)。
 
@@ -21,9 +21,9 @@
 
    `bilibili_download_subtitle` 按 BV 号或 B 站链接下载原始字幕。你要求润色时，Agent 可调用 `bilibili_polish_subtitle` 把原始字幕整理成文章。
 
-2. **按需扫码登录 B 站**
+2. **扫码登录 B 站**
 
-   关键词搜索不需要登录。浏览自建收藏夹或下载通常需要登录的 B 站 AI 自动生成字幕时，在 Pi 交互式终端运行 `/bilibili-login`，用手机 B 站 App 扫描终端二维码并确认。登录状态保存在 `~/.pi/agent/bilibili-subtitles.credentials.json`，与普通配置分开，立即生效，无需重启 Pi。
+   搜索和浏览自建收藏夹需要有效登录；下载 B 站 AI 自动生成字幕时通常也需要登录。在 Pi 交互式终端运行 `/bilibili-login`，用手机 B 站 App 扫描终端二维码并确认。登录状态保存在 `~/.pi/agent/bilibili-subtitles.credentials.json`，与普通配置分开，立即生效，无需重启 Pi。
 
 3. **在对话中使用**
 
@@ -50,7 +50,7 @@
 
 ## 按需配置
 
-安装后即可使用，**通常无需手动修改配置**（搜索匿名进行；润色默认跟随当前 Pi 会话的模型与思考强度）。需要下载 B 站 AI 字幕时再扫码登录。默认输出目录为工作目录下的 `.subtitles`；下载工具仍可按次指定 `outputDir`。
+安装后即可使用，**通常无需手动修改普通配置**（润色默认跟随当前 Pi 会话的模型与思考强度）。搜索、浏览收藏夹或下载需要登录时，运行 `/bilibili-login`。默认输出目录为工作目录下的 `.subtitles`；下载工具仍可按次指定 `outputDir`。
 
 如需固定润色模型，可编辑用户级配置 `~/.pi/agent/bilibili-subtitles.json`：
 

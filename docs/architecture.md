@@ -28,7 +28,7 @@ BV 号 / 视频链接 + 分 P
 
 下载与润色是两个独立操作，只有润色调用模型。下载保存来源元数据与当时的统计快照，润色直接继承这份快照，不再重新抓取。文件格式与字段约束只有一份规范：[Core README](../packages/core/README.md#原始字幕格式)；示例集中在 [主 README](../README.md#你能拿到什么从碎台词到可读文章)。
 
-Pi 另提供 `bilibili_search_videos`，由 core 的 `searchVideos` 访问 B 站普通匿名搜索接口。搜索不依赖登录 Cookie 或模型；core 过滤课程等非视频条目，返回可交给既有视频流程处理的 BV 号和可选元数据。`videoCount` 只计当前页过滤后的视频，`totalResults` 保留服务端原始总数；服务端没有有效总页数时，续页状态保持未知。接口细节与调用示例见 [Core README](../packages/core/README.md#视频搜索)。
+Pi 另提供 `bilibili_search_videos`，由 core 的 `searchVideos` 访问 B 站 WBI 视频搜索接口。Pi 从独立的用户级凭据存储读取 Cookie，core 先通过 `/nav` 验证登录并取 WBI key，再签名请求；Cookie 只发往 B 站 API。虽然 WBI 搜索接口本身可匿名调用，本扩展按产品决策统一要求登录。core 过滤课程等非视频条目，返回可交给既有视频流程处理的 BV 号和可选元数据。`videoCount` 只计当前页过滤后的视频，`totalResults` 保留服务端原始总数；服务端没有有效总页数时，续页状态保持未知。接口细节与调用示例见 [Core README](../packages/core/README.md#视频搜索)。
 
 中文轨道沿用既有提示词。外语轨道改用两份专用提示词，分别从原始字幕直接生成中文大纲和简体中文正文。模型调用次数、字幕 id 锚点和保存流程由同一套 core 编排。详见 [0014 字幕轨道降级与跨语润色](adr/0014-foreign-subtitle-fallback-and-chinese-translation.md)。
 

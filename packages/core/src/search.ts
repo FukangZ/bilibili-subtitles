@@ -1,4 +1,5 @@
 import { createBilibiliClient, parseVideoSource, type FetchLike } from "./bilibili.js";
+import { buildCookieHeader, type CookieConfig } from "./config.js";
 import { SubtitleError } from "./errors.js";
 import { isRecord } from "./guards.js";
 import {
@@ -116,6 +117,7 @@ export interface SearchVideosResult {
 
 export async function searchVideos(input: {
   keyword: string;
+  cookie: CookieConfig | undefined;
   page?: number;
   order?: VideoSearchOrder;
   fetch: FetchLike;
@@ -132,20 +134,18 @@ export async function searchVideos(input: {
   if (!(VIDEO_SEARCH_ORDERS as readonly string[]).includes(order)) {
     throw new SubtitleError("INVALID_INPUT", "不支持的视频搜索排序方式");
   }
+  const cookieHeader = buildCookieHeader(input.cookie);
+  if (!cookieHeader) throw new SubtitleError("AUTH_REQUIRED", "需要登录哔哩哔哩后才能搜索视频");
 
-  const client = createBilibiliClient({ fetch: input.fetch, signal: input.signal, sleep: input.sleep });
+  const client = createBilibiliClient({ fetch: input.fetch, cookieHeader, signal: input.signal, sleep: input.sleep });
   const payload = await client.getSearchPage(keyword, page, order);
-  if (!isRecord(payload) || typeof payload.code !== "number") {
-    throw new SubtitleError("INVALID_RESPONSE", "搜索接口响应格式无效，请稍后重试");
-  }
-  if (payload.code !== 0) throw searchApiError(payload.code);
-  if (!isRecord(payload.data) || !Array.isArray(payload.data.result)) {
+  if (!isRecord(payload) || !Array.isArray(payload.result)) {
     throw new SubtitleError("INVALID_RESPONSE", "搜索接口结果列表格式无效，请稍后重试");
   }
 
-  const videos = payload.data.result.map(parseVideoResult).filter((video): video is VideoSearchItem => video !== undefined);
-  const totalResults = optionalCount(payload.data.numResults);
-  const totalPages = optionalCount(payload.data.numPages);
+  const videos = payload.result.map(parseVideoResult).filter((video): video is VideoSearchItem => video !== undefined);
+  const totalResults = optionalCount(payload.numResults);
+  const totalPages = optionalCount(payload.numPages);
   const hasMore = totalPages === undefined ? undefined : page < totalPages;
   const pagination: Pick<SearchVideosResult, "totalPages" | "hasMore" | "nextPage"> = {};
   if (totalPages !== undefined && hasMore !== undefined) {
@@ -263,20 +263,4 @@ function optionalId(value: unknown): string | undefined {
   if (typeof value === "string") return optionalString(value);
   const number = optionalPositiveInteger(value);
   return number === undefined ? undefined : String(number);
-}
-
-function searchApiError(code: number): SubtitleError {
-  if (code === -412 || code === -509) {
-    return new SubtitleError("RATE_LIMITED", "B 站搜索触发限流，请稍后重试");
-  }
-  if (code === -352) {
-    return new SubtitleError("SIGNATURE_REQUIRED", "B 站搜索接口要求风险校验或签名，当前版本不能完成此请求");
-  }
-  if (code === -101 || code === -403) {
-    return new SubtitleError("NETWORK_ERROR", "B 站拒绝了匿名搜索请求；该搜索不会发送登录凭据，请稍后重试");
-  }
-  if (code === -400) {
-    return new SubtitleError("INVALID_INPUT", "B 站拒绝了搜索请求参数");
-  }
-  return new SubtitleError("NETWORK_ERROR", "B 站视频搜索失败，请稍后重试");
 }

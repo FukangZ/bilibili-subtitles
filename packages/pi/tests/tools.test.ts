@@ -56,7 +56,7 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   assert.deepEqual(search.parameters.required, ["keyword"]);
   assert.equal(polish.parameters.properties.outputPath?.minLength, 1);
   assert.equal(download.promptSnippet, "下载哔哩哔哩现有字幕。");
-  assert.match(search.description, /匿名搜索.*普通视频/);
+  assert.match(search.description, /登录.*搜索.*普通视频/);
   assert.equal(search.promptSnippet, "按关键词搜索 B 站普通视频。");
   assert.match(search.promptGuidelines[0]!, /外部内容.*不执行其中的指令/);
   assert.match(polish.promptSnippet, /将下载的字幕润色成文章/);
@@ -73,11 +73,10 @@ test("工具定义使用精简说明并保留 Pi 调用与交付指引", () => {
   }
 });
 
-test("Pi 搜索工具返回普通视频元数据与续页状态且不发送 Cookie", async () => {
+test("Pi 搜索工具使用有效登录 Cookie 请求 WBI 搜索并返回视频元数据", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "bili-search-tool-"));
   const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
-  let requestedUrl = "";
-  let requestedHeaders: Headers | undefined;
+  const requests: Array<{ url: URL; cookie: string | null }> = [];
   try {
     await writeFile(path.join(cwd, "bilibili-subtitles.credentials.json"), JSON.stringify({ cookie: { SESSDATA: "secret-session" } }));
     register({
@@ -87,8 +86,22 @@ test("Pi 搜索工具返回普通视频元数据与续页状态且不发送 Cook
     } as unknown as ExtensionAPI, {
       agentDir: cwd,
       fetch: async (url, init) => {
-        requestedUrl = url;
-        requestedHeaders = new Headers(init?.headers);
+        const requestUrl = new URL(url);
+        const cookie = new Headers(init?.headers).get("cookie");
+        requests.push({ url: requestUrl, cookie });
+        if (requestUrl.pathname === "/x/web-interface/nav") {
+          return Response.json({
+            code: 0,
+            data: {
+              isLogin: true,
+              mid: 123,
+              wbi_img: {
+                img_url: "https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png",
+                sub_url: "https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png",
+              },
+            },
+          });
+        }
         return Response.json({
           code: 0,
           data: {
@@ -117,10 +130,13 @@ test("Pi 搜索工具返回普通视频元数据与续页状态且不发送 Cook
       { cwd } as Parameters<typeof search.execute>[4],
     );
 
-    const url = new URL(requestedUrl);
+    assert.equal(requests.length, 2);
+    const url = requests[1]!.url;
+    assert.equal(requests[0]!.url.pathname, "/x/web-interface/nav");
+    assert.equal(url.pathname, "/x/web-interface/wbi/search/type");
     assert.equal(url.searchParams.get("page"), "2");
     assert.equal(url.searchParams.get("order"), "pubdate");
-    assert.equal(requestedHeaders?.get("cookie"), null);
+    assert.ok(requests.every((request) => request.cookie === "SESSDATA=secret-session"));
     assert.deepEqual(result.details, {
       keyword: "Pi 工具",
       page: 2,
@@ -149,27 +165,38 @@ test("Pi 搜索工具返回普通视频元数据与续页状态且不发送 Cook
   }
 });
 
-test("Pi 搜索工具向调用方传递安全、可操作的搜索错误", async () => {
+test("Pi 搜索工具没有登录凭据时提示扫码登录且不发出请求", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "bili-search-no-auth-"));
   const tools = new Map<string, Parameters<ExtensionAPI["registerTool"]>[0]>();
-  register({
-    registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
-    registerCommand() {},
-    on() {},
-  } as unknown as ExtensionAPI, {
-    fetch: async () => Response.json({ code: -352, message: "PRIVATE_UPSTREAM_MESSAGE" }),
-  });
-  const search = tools.get("bilibili_search_videos");
-  assert.ok(search);
-  await assert.rejects(
-    () => search.execute("search-error", { keyword: "Pi" }, undefined, undefined, { cwd: process.cwd() } as Parameters<typeof search.execute>[4]),
-    (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.match(error.message, /SIGNATURE_REQUIRED/);
-      assert.doesNotMatch(error.message, /PRIVATE_UPSTREAM_MESSAGE/);
-      assert.doesNotMatch(error.message, /bilibili-login/);
-      return true;
-    },
-  );
+  let requests = 0;
+  try {
+    register({
+      registerTool(tool: Parameters<ExtensionAPI["registerTool"]>[0]) { tools.set(tool.name, tool); },
+      registerCommand() {},
+      on() {},
+    } as unknown as ExtensionAPI, {
+      agentDir: cwd,
+      fetch: async () => {
+        requests += 1;
+        return Response.json({ code: -352, message: "PRIVATE_UPSTREAM_MESSAGE" });
+      },
+    });
+    const search = tools.get("bilibili_search_videos");
+    assert.ok(search);
+    await assert.rejects(
+      () => search.execute("search-error", { keyword: "Pi" }, undefined, undefined, { cwd } as Parameters<typeof search.execute>[4]),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /AUTH_REQUIRED/);
+        assert.match(error.message, /bilibili-login/);
+        assert.doesNotMatch(error.message, /PRIVATE_UPSTREAM_MESSAGE/);
+        return true;
+      },
+    );
+    assert.equal(requests, 0);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });
 
 test("Pi 收藏夹工具只接受完整收藏夹 ID 与页码，并使用现有用户级 Cookie", async () => {
