@@ -1,6 +1,12 @@
 import { createBilibiliClient, parseVideoSource, type FetchLike } from "./bilibili.js";
 import { SubtitleError } from "./errors.js";
 import { isRecord } from "./guards.js";
+import {
+  normalizeCover,
+  optionalNonNegativeInteger as optionalCount,
+  optionalPositiveInteger,
+  optionalString,
+} from "./video-metadata.js";
 
 export const VIDEO_SEARCH_PAGE_SIZE = 20;
 export const VIDEO_SEARCH_ORDERS = ["totalrank", "click", "pubdate", "dm", "stow"] as const;
@@ -248,30 +254,15 @@ function parseDuration(value: unknown): number | undefined {
   return Number.isSafeInteger(total) ? total : undefined;
 }
 
-function normalizeCover(value: unknown): string | undefined {
-  const cover = optionalString(value);
-  if (cover === undefined) return undefined;
-  return cover.startsWith("//") ? `https:${cover}` : cover;
-}
-
 function parseTags(value: unknown): string[] | undefined {
   const tags = optionalString(value)?.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
   return tags?.length ? tags : undefined;
-}
-
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
 function optionalId(value: unknown): string | undefined {
   if (typeof value === "string") return optionalString(value);
   const number = optionalPositiveInteger(value);
   return number === undefined ? undefined : String(number);
-}
-
-function optionalPositiveInteger(value: unknown): number | undefined {
-  const number = parseNumericValue(value);
-  return Number.isSafeInteger(number) && number > 0 ? number : undefined;
 }
 
 function searchApiError(code: number): SubtitleError {
@@ -288,15 +279,4 @@ function searchApiError(code: number): SubtitleError {
     return new SubtitleError("INVALID_INPUT", "B 站拒绝了搜索请求参数");
   }
   return new SubtitleError("NETWORK_ERROR", "B 站视频搜索失败，请稍后重试");
-}
-
-function optionalCount(value: unknown): number | undefined {
-  const number = parseNumericValue(value);
-  return Number.isSafeInteger(number) && number >= 0 ? number : undefined;
-}
-
-function parseNumericValue(value: unknown): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string" && value.trim()) return Number(value);
-  return NaN;
 }
