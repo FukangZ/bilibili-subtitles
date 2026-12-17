@@ -198,9 +198,6 @@ export function createBilibiliClient(options: {
         try {
           payload = JSON.parse(response.body) as unknown;
         } catch {
-          if (isHtmlResponse(response.contentType, response.body)) {
-            throw new SubtitleError("SIGNATURE_REQUIRED", "B 站返回风险校验页面，当前版本无法完成此请求");
-          }
           throw new SubtitleError("INVALID_RESPONSE", `响应不是 JSON：${url.hostname}${url.pathname}`);
         }
         return authenticated ? assertBilibiliOk(payload) ?? null : payload;
@@ -225,7 +222,7 @@ export function createBilibiliClient(options: {
     authenticated: boolean,
     signal: AbortSignal,
     target: "api" | "subtitle",
-  ): Promise<{ status: number; body: string; contentType: string | null }> {
+  ): Promise<{ status: number; body: string }> {
     let current = url;
     for (let hop = 0; hop <= 3; hop++) {
       const headers = baseHeaders(current, authenticated, options.cookieHeader, target);
@@ -237,15 +234,10 @@ export function createBilibiliClient(options: {
         continue;
       }
       const body = await response.text();
-      return { status: response.status, body, contentType: response.headers.get("content-type") };
+      return { status: response.status, body };
     }
     throw new SubtitleError("NETWORK_ERROR", "重定向次数过多");
   }
-}
-
-function isHtmlResponse(contentType: string | null, body: string): boolean {
-  if (contentType && /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)) return true;
-  return /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(body);
 }
 
 function baseHeaders(
