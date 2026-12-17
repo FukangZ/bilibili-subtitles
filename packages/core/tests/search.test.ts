@@ -192,7 +192,7 @@ test("B 站搜索失败或响应结构异常不会伪装为空结果", async () 
       name: "未知 HTML 响应",
       response: () => new Response("<html>PRIVATE_RISK_PAGE</html>"),
       code: "INVALID_RESPONSE",
-      messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
+      messagePattern: /非 JSON 的 HTML 响应/,
     },
   ];
   for (const scenario of cases) {

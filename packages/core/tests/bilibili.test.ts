@@ -52,7 +52,7 @@ test("限流、风险拦截、服务异常和网络错误按类别重试，坏 J
       respond: () => new Response("<!doctype html><html><title>blocked</title></html>", { headers: { "content-type": "text/html" } }),
       code: "INVALID_RESPONSE",
       attempts: 1,
-      messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
+      messagePattern: /非 JSON 的 HTML 响应/,
     },
     { name: "invalid JSON", respond: () => new Response("not JSON"), code: "INVALID_RESPONSE", attempts: 1 },
     { name: "missing code", respond: () => Response.json({}), code: "INVALID_RESPONSE", attempts: 1 },
