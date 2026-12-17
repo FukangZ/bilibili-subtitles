@@ -177,8 +177,15 @@ test("空资源页保留服务端 has_more 并指出不一致，不自动请求�
 test("未登录与收藏夹 API 异常安全失败，不伪装为空目录或空页", async () => {
   const cases: Array<{ name: string; response: () => Response; code: string }> = [
     { name: "登录失效", response: () => Response.json({ code: -101, message: "PRIVATE" }), code: "AUTH_REQUIRED" },
-    { name: "HTTP 风控", response: () => new Response("PRIVATE_RISK_BODY", { status: 429 }), code: "RATE_LIMITED" },
+    { name: "HTTP 限流", response: () => new Response("PRIVATE_RATE_BODY", { status: 429 }), code: "RATE_LIMITED" },
+    { name: "HTTP 风控", response: () => new Response("PRIVATE_RISK_BODY", { status: 412 }), code: "SIGNATURE_REQUIRED" },
     { name: "业务风控", response: () => Response.json({ code: -352, message: "PRIVATE" }), code: "SIGNATURE_REQUIRED" },
+    {
+      name: "风控 HTML",
+      response: () => new Response("<!doctype html><html><title>PRIVATE_RISK_BODY</title></html>", { headers: { "content-type": "text/html" } }),
+      code: "SIGNATURE_REQUIRED",
+    },
+    { name: "坏 JSON", response: () => new Response("PRIVATE_NOT_JSON"), code: "INVALID_RESPONSE" },
     { name: "畸形载荷", response: () => Response.json({ code: 0, data: { medias: [], has_more: "yes" } }), code: "INVALID_RESPONSE" },
   ];
   for (const scenario of cases) {

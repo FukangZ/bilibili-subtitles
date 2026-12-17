@@ -180,9 +180,12 @@ export function createBilibiliClient(options: {
       let failure: SubtitleError;
       try {
         const response = await fetchManual(url, authenticated, signal, target);
-        if (response.status === 429 || response.status === 412) {
+        if (response.status === 412) {
+          throw new SubtitleError("SIGNATURE_REQUIRED", "B 站网关触发安全拦截或风险校验，当前请求无法完成");
+        }
+        if (response.status === 429) {
           retryable = true;
-          throw new SubtitleError("RATE_LIMITED", `请求被限流（HTTP ${response.status}），请稍后重试`);
+          throw new SubtitleError("RATE_LIMITED", "B 站请求触发限流，请稍后重试");
         }
         if (response.status >= 500) {
           retryable = true;
@@ -195,6 +198,9 @@ export function createBilibiliClient(options: {
         try {
           payload = JSON.parse(response.body) as unknown;
         } catch {
+          if (isHtmlResponse(response.contentType, response.body)) {
+            throw new SubtitleError("SIGNATURE_REQUIRED", "B 站返回风险校验页面，当前版本无法完成此请求");
+          }
           throw new SubtitleError("INVALID_RESPONSE", `响应不是 JSON：${url.hostname}${url.pathname}`);
         }
         return authenticated ? assertBilibiliOk(payload) ?? null : payload;
@@ -219,7 +225,7 @@ export function createBilibiliClient(options: {
     authenticated: boolean,
     signal: AbortSignal,
     target: "api" | "subtitle",
-  ): Promise<{ status: number; body: string }> {
+  ): Promise<{ status: number; body: string; contentType: string | null }> {
     let current = url;
     for (let hop = 0; hop <= 3; hop++) {
       const headers = baseHeaders(current, authenticated, options.cookieHeader, target);
@@ -231,10 +237,15 @@ export function createBilibiliClient(options: {
         continue;
       }
       const body = await response.text();
-      return { status: response.status, body };
+      return { status: response.status, body, contentType: response.headers.get("content-type") };
     }
     throw new SubtitleError("NETWORK_ERROR", "重定向次数过多");
   }
+}
+
+function isHtmlResponse(contentType: string | null, body: string): boolean {
+  if (contentType && /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)) return true;
+  return /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(body);
 }
 
 function baseHeaders(
