@@ -5,6 +5,13 @@ export { downloadSubtitle } from "./download.js";
 export type { DownloadResult } from "./download.js";
 export { searchVideos, VIDEO_SEARCH_ORDERS, VIDEO_SEARCH_PAGE_SIZE } from "./search.js";
 export type { SearchVideosResult, VideoSearchItem, VideoSearchOrder } from "./search.js";
+export { listFavoriteFolders, listFavoriteFolderResources, FAVORITE_PAGE_SIZE } from "./favorites.js";
+export type {
+  FavoriteFolder,
+  FavoriteFolderListResult,
+  FavoriteFolderResourcesResult,
+  FavoriteResource,
+} from "./favorites.js";
 export { isSubtitleError, SubtitleError } from "./errors.js";
 export type { ErrorCode } from "./errors.js";
 export { loginWithQr } from "./login.js";

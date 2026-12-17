@@ -8,13 +8,14 @@ import * as core from "@fukangz/core-bilibili-subtitles";
 import { encodeQrLines, encodeQrModules, loadPrompts, redact } from "@fukangz/core-bilibili-subtitles";
 
 const runtimeExports = [
-  "SubtitleError", "VIDEO_SEARCH_ORDERS", "VIDEO_SEARCH_PAGE_SIZE", "addUsage", "downloadSubtitle", "encodeQrLines", "encodeQrModules",
-  "isSubtitleError", "loadConfig", "loadPrompts", "loginWithQr", "parseTranscriptMarkdown",
+  "FAVORITE_PAGE_SIZE", "SubtitleError", "VIDEO_SEARCH_ORDERS", "VIDEO_SEARCH_PAGE_SIZE", "addUsage", "downloadSubtitle", "encodeQrLines", "encodeQrModules",
+  "isSubtitleError", "listFavoriteFolderResources", "listFavoriteFolders", "loadConfig", "loadPrompts", "loginWithQr", "parseTranscriptMarkdown",
   "passthroughQueue", "polishTranscript", "redact", "renderTranscriptMarkdown", "searchVideos",
   "updateConfigFile", "usageStatus", "validateStructure", "zeroUsage",
 ];
 const typeExports = [
-  "AppConfig", "ConfigFile", "ConfigSources", "CookieConfig", "DownloadResult", "ErrorCode", "FetchLike", "FileStore",
+  "AppConfig", "ConfigFile", "ConfigSources", "CookieConfig", "DownloadResult", "ErrorCode", "FavoriteFolder", "FavoriteFolderListResult",
+  "FavoriteFolderResourcesResult", "FavoriteResource", "FetchLike", "FileStore",
   "LoadConfigOptions", "LoginCookie", "LoginProgress", "ModelInfo", "MutationQueue", "Outline", "OutlineSection",
   "PolishConfig", "PolishResult", "Prompts", "SearchVideosResult", "Segment", "StageClient", "StageRequest", "StageResult", "TrackKind",
   "Transcript", "Usage", "UsageCost", "UsageStatus", "VideoSearchItem", "VideoSearchOrder",
