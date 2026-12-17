@@ -196,7 +196,7 @@ test("未登录与收藏夹 API 异常安全失败，不伪装为空目录或空
       name: "未知 HTML 响应",
       response: () => new Response("<!doctype html><html><title>PRIVATE_RISK_BODY</title></html>", { headers: { "content-type": "text/html" } }),
       code: "INVALID_RESPONSE",
-      messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
+      messagePattern: /非 JSON 的 HTML 响应/,
     },
     { name: "坏 JSON", response: () => new Response("PRIVATE_NOT_JSON"), code: "INVALID_RESPONSE" },
     { name: "畸形载荷", response: () => Response.json({ code: 0, data: { medias: [], has_more: "yes" } }), code: "INVALID_RESPONSE" },
