@@ -61,13 +61,13 @@ export async function runCli(argv: string[], overrides: Partial<CliRuntime> = {}
     return ["INVALID_INPUT", "INVALID_CONFIG", "AUTH_REQUIRED", "LOGIN_EXPIRED", "MODEL_AUTH_REQUIRED", "MODEL_NOT_FOUND", "MODEL_REQUEST_REJECTED", "POLISH_LANGUAGE_UNSUPPORTED"].includes(failure.code) ? 2 : 1;
   }
 }
-async function dispatchCommand(command: string, target: string | undefined, extraTarget: string | undefined, values: CliValues, config: CliConfig, runtime: CliRuntime, credentialFile: string, cookie: CookieConfig | undefined): Promise<object> {
+async function dispatchCommand(command: string, target: string | undefined, folderIdText: string | undefined, values: CliValues, config: CliConfig, runtime: CliRuntime, credentialFile: string, cookie: CookieConfig | undefined): Promise<object> {
   switch (command) {
     case "config": return runConfig(target, values, config, runtime);
     case "login": return runLogin(target, values, runtime, credentialFile);
     case "download": return runDownload(target, values, config, runtime, cookie);
     case "search": return runSearch(target, values, runtime, cookie);
-    case "favorites": return runFavorites(target, extraTarget, values, runtime, cookie);
+    case "favorites": return runFavorites(target, folderIdText, values, runtime, cookie);
     case "polish": return runPolish(target, values, config, runtime);
     default: return invalid(`未知命令：${command}`);
   }
