@@ -181,7 +181,10 @@ export function createBilibiliClient(options: {
       try {
         const response = await fetchManual(url, authenticated, signal, target);
         if (response.status === 412) {
-          throw new SubtitleError("SIGNATURE_REQUIRED", "B 站网关触发安全拦截或风险校验，当前请求无法完成");
+          if (target === "api") {
+            throw new SubtitleError("SIGNATURE_REQUIRED", "B 站网关触发安全拦截或风险校验，当前请求无法完成");
+          }
+          throw new SubtitleError("NETWORK_ERROR", `请求失败（HTTP ${response.status}）：${url.hostname}${url.pathname}`);
         }
         if (response.status === 429) {
           retryable = true;
@@ -198,6 +201,13 @@ export function createBilibiliClient(options: {
         try {
           payload = JSON.parse(response.body) as unknown;
         } catch {
+          if (target === "api" && isHtmlResponse(response.contentType, response.body)) {
+            throw new SubtitleError(
+              "INVALID_RESPONSE",
+              "B 站 API 返回了 HTML 页面，可能是风险控制或网关拦截",
+              { responseKind: "html" },
+            );
+          }
           throw new SubtitleError("INVALID_RESPONSE", `响应不是 JSON：${url.hostname}${url.pathname}`);
         }
         return authenticated ? assertBilibiliOk(payload) ?? null : payload;
@@ -222,7 +232,7 @@ export function createBilibiliClient(options: {
     authenticated: boolean,
     signal: AbortSignal,
     target: "api" | "subtitle",
-  ): Promise<{ status: number; body: string }> {
+  ): Promise<{ status: number; body: string; contentType: string | null }> {
     let current = url;
     for (let hop = 0; hop <= 3; hop++) {
       const headers = baseHeaders(current, authenticated, options.cookieHeader, target);
@@ -234,10 +244,15 @@ export function createBilibiliClient(options: {
         continue;
       }
       const body = await response.text();
-      return { status: response.status, body };
+      return { status: response.status, body, contentType: response.headers.get("content-type") };
     }
     throw new SubtitleError("NETWORK_ERROR", "重定向次数过多");
   }
+}
+
+function isHtmlResponse(contentType: string | null, body: string): boolean {
+  if (contentType && /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)) return true;
+  return /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(body);
 }
 
 function baseHeaders(

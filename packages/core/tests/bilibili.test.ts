@@ -20,7 +20,13 @@ async function download(input: Pick<Parameters<typeof downloadSubtitle>[0], "fet
 }
 
 test("限流、风险拦截、服务异常和网络错误按类别重试，坏 JSON 不重试", async () => {
-  const cases = [
+  const cases: Array<{
+    name: string;
+    respond: () => Response;
+    code: string;
+    attempts: number;
+    messagePattern?: RegExp;
+  }> = [
     {
       name: "HTTP 412 安全拦截",
       respond: () => new Response("<!doctype html><html><title>blocked</title></html>", {
@@ -38,14 +44,15 @@ test("限流、风险拦截、服务异常和网络错误按类别重试，坏 J
     })),
     { name: "network", respond: () => { throw new Error("private network detail"); }, code: "NETWORK_ERROR", attempts: 3 },
     ...[401, 404].map((status) => ({ name: `HTTP ${status}`, respond: () => new Response(null, { status }), code: "NETWORK_ERROR", attempts: 1 })),
-    ...[[-101, "AUTH_REQUIRED"], [-403, "AUTH_REQUIRED"], [-352, "SIGNATURE_REQUIRED"], [-412, "RATE_LIMITED"], [-509, "RATE_LIMITED"]].map(([code, expected]) => ({
+    ...([[-101, "AUTH_REQUIRED"], [-403, "AUTH_REQUIRED"], [-352, "SIGNATURE_REQUIRED"], [-412, "RATE_LIMITED"], [-509, "RATE_LIMITED"]] as const).map(([code, expected]) => ({
       name: `business ${code}`, respond: () => Response.json({ code }), code: expected, attempts: 1,
     })),
     {
-      name: "unclassified HTML",
+      name: "HTML API response",
       respond: () => new Response("<!doctype html><html><title>blocked</title></html>", { headers: { "content-type": "text/html" } }),
       code: "INVALID_RESPONSE",
       attempts: 1,
+      messagePattern: /HTML 页面.*可能是风险控制或网关拦截/,
     },
     { name: "invalid JSON", respond: () => new Response("not JSON"), code: "INVALID_RESPONSE", attempts: 1 },
     { name: "missing code", respond: () => Response.json({}), code: "INVALID_RESPONSE", attempts: 1 },
@@ -60,6 +67,7 @@ test("限流、风险拦截、服务异常和网络错误按类别重试，坏 J
       assert.ok(error instanceof SubtitleError);
       assert.equal(error.code, scenario.code, scenario.name);
       assert.doesNotMatch(error.message, /private network detail/);
+      if (scenario.messagePattern) assert.match(error.message, scenario.messagePattern);
       return true;
     });
     assert.equal(calls, scenario.attempts, scenario.name);
