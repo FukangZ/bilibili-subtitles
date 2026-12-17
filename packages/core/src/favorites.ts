@@ -2,6 +2,12 @@ import { buildCookieHeader, type CookieConfig } from "./config.js";
 import { createBilibiliClient, parseVideoSource, type FetchLike } from "./bilibili.js";
 import { SubtitleError } from "./errors.js";
 import { isRecord } from "./guards.js";
+import {
+  normalizeCover,
+  optionalNonNegativeInteger,
+  optionalPositiveInteger,
+  optionalString,
+} from "./video-metadata.js";
 
 export const FAVORITE_PAGE_SIZE = 20;
 
@@ -197,36 +203,10 @@ function parseFavoriteResource(value: unknown): FavoriteResource {
   };
 }
 
-function normalizeCover(value: unknown): string | undefined {
-  const cover = optionalString(value);
-  if (cover === undefined) return undefined;
-  return cover.startsWith("//") ? `https:${cover}` : cover;
-}
-
 function isPositiveSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 function isNonNegativeSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function optionalPositiveInteger(value: unknown): number | undefined {
-  const number = numericValue(value);
-  return Number.isSafeInteger(number) && number > 0 ? number : undefined;
-}
-
-function optionalNonNegativeInteger(value: unknown): number | undefined {
-  const number = numericValue(value);
-  return Number.isSafeInteger(number) && number >= 0 ? number : undefined;
-}
-
-function numericValue(value: unknown): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string" && value.trim()) return Number(value);
-  return NaN;
 }
