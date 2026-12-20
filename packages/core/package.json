@@ -1,6 +1,6 @@
 {
   "name": "@fukangz/core-bilibili-subtitles",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "搜索 B 站普通视频、浏览自建收藏夹、下载已有字幕并润色为带原片跳转链接的 Markdown 全文，外语字幕自动译为简体中文的共享核心库",
   "license": "MIT",
   "repository": {
