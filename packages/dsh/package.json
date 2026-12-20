@@ -33,7 +33,7 @@
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test --test-concurrency=1 tests/*.test.ts"
   },
-  "engines": { "node": ">=22", "dsh": ">=0.2.2-rc.1 <0.3.0" },
+  "engines": { "node": ">=22", "dsh": ">=0.2.2-rc.1 <0.4.0 || >=0.3.0-rc.4 <0.4.0" },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
