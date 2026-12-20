@@ -10,7 +10,7 @@
 - `packages/dsh`：DeepSeek Harness 插件，服务端需编译，Web 客户端入口是 `packages/dsh/client.js`。
 - core、CLI、dsh 服务端发布前必须编译出 `dist/`，源码里的相对导入写 `.js` 后缀：Node 只剥离项目内的 TypeScript，不处理 `node_modules` 里的。两阶段编排见 `packages/core/src/polish.ts`。
 - 改下载协议：先读 `packages/core/src/bilibili.ts`、`packages/core/src/download.ts` 和 [字幕协议调研](docs/research/bilibili-subtitle-protocol.md)。接口由 B 站控制，调研记录的是实测行为；当前未计算 WBI 签名。
-- 改文件格式：先读 `packages/core/src/transcript.ts`、[Core 格式约束](packages/core/README.md) 和 [README 示例](README.md)。合法输入是 YAML 元数据加逐行时间文本；润色文章与旧版 JSON 会被拒绝。
+- 改文件格式：先读 `packages/core/src/transcript.ts`、[Core 格式约束](packages/core/README.md) 和 [示例文档](docs/examples/transcript.md)。合法输入是 YAML 元数据加逐行时间文本；润色文章与旧版 JSON 会被拒绝。
 
 ## 环境准备
 
@@ -57,7 +57,7 @@ npm run verify:packages -- --offline
 - 对外只吐固定安全消息和受控诊断投影，原始正文不外泄。CLI / Pi 内部仍会按文本识别认证、限流等类别，这是 [ADR-0011](docs/adr/0011-public-errors-and-safe-diagnostics.md) 限定的兼容例外：读取与回显是两件事，新增一类文本分类时先核对该决策的边界；若改变既定边界，按 ADR 维护约定新增取代记录。
 - 章节边界按字幕 id 划分而非秒数，同秒允许多条；章节 id、结束边界、标题、元数据和跳转链接由代码生成。改协议时同步检查 `validateStructure`、`validateBodies` 与输入组装。
 - core 区分未报告、部分和完整用量，费用未知时保持缺失；Pi 只在适配边界补齐必需的 cost。CLI 经 pi-ai 把缺报用量规范化为零，所以 CLI 报“完整”不等于供应商如实报告，见 [ADR-0012](docs/adr/0012-reported-usage-and-unknown-cost.md)。失败、取消和格式修复同样累计已报告用量；改动后核对 core polish、CLI client / commands、Pi model / tools 测试与 tool_result 回填。
-- 改格式时同步根 README 的输入输出示例、`packages/core/tests/fixtures/transcript.md` 夹具与解析校验测试；示例只保留这两处，随夹具一起更新。提示词改动要分开评估离线兼容性与真实内容质量。
+- 改格式时同步 `docs/examples/` 下的示例文档（`transcript.md` / `transcript.polished.md`）、`packages/core/tests/fixtures/transcript.md` 夹具与解析校验测试；示例只保留这两处，随夹具一起更新。提示词改动要分开评估离线兼容性与真实内容质量。
 - 真实模型评估会产生费用，需单独授权；记录输入、提供商 / 模型、思考配置、协议、用量和新输出路径，保留旧结果。
 
 ## 数据与权限
@@ -72,7 +72,7 @@ npm run verify:packages -- --offline
 
 - 报缺陷时给出包 / Node / 宿主版本、最小合成输入、预期与实际结果。真实 Cookie、API key、用户字幕、原始供应商错误和未经检查的日志都不要贴进 issue；漏洞按 [安全政策](SECURITY.md) 私下报告。
 - 改动保持范围清楚，配套回归测试与文档；PR 说明跑过的命令、结果和未覆盖项。纯文档改动也先 build，再跑 `node --test --test-concurrency=1 scripts/docs.test.mjs`。
-- 该测试检查公共文档的本地链接是否有效、包 README 是否遵守下条规则，以及 README 原始字幕样例是否与 `packages/core/tests/fixtures/transcript.md` 逐字一致。新增 API 时同时核对 `packages/core/src/index.ts` 与 `packages/core/tests/boundary.test.ts`，导出以代码为准。
+- 该测试检查公共文档的本地链接是否有效、包 README 是否遵守下条规则，以及 `docs/examples/transcript.md` 原始字幕示例是否与 `packages/core/tests/fixtures/transcript.md` 逐字一致。新增 API 时同时核对 `packages/core/src/index.ts` 与 `packages/core/tests/boundary.test.ts`，导出以代码为准。
 - 包 README 面向使用者，只讲安装、使用与集成，不链接 ADR；设计理由留在 [架构决策索引](docs/adr/README.md)。包 README 随 npm 发布，pi.dev、dsh 插件详情和 `node_modules` 里只能访问包内文件，因此指向包外的链接必须写成 `https://github.com/FukangZ/bilibili-subtitles/blob/main/<仓库内路径>`。
 
 ## 发布与交付

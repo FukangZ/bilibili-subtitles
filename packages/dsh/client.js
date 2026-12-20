@@ -265,7 +265,7 @@ window.__ModuleLoader__.load({
 
     function makeConfigPage(configForms) {
       return function ConfigPage(props) {
-        if (props?.view === 'summary') return '下载 B 站字幕并按需润色，外语自动译为简体中文';
+        if (props?.view === 'summary') return '搜索 B 站视频、浏览自建收藏夹、下载 B 站字幕并按需润色，外语自动译为简体中文';
         return h('div', { 'data-bili-config': 'true', style: { display: 'flex', flexDirection: 'column', gap: 20, color: color.label } },
           h(AccountSection), h(ConfigSection, { configForms }));
       };

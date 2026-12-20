@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Bilibili Subtitles",
-    "description": "Download existing Bilibili subtitles and optionally polish them into a chaptered Markdown article with video links. Foreign-language subtitles are automatically translated into Simplified Chinese during polishing."
+    "description": "Search Bilibili videos, browse your created favorite folders, download existing subtitles, and optionally polish them into a chaptered Markdown article with video links. Foreign-language subtitles are automatically translated into Simplified Chinese during polishing."
   }
 }

@@ -61,16 +61,15 @@ test("Pi 包画廊预览图指向仓库内存在的文件", async () => {
   await assert.doesNotReject(() => access(new URL(pi.image.slice(repositoryCdn.length), root)), pi.image);
 });
 
-test("README 原始字幕示例与独立合成夹具一致，真实 core 入口可解析并往返", async () => {
+test("README 链接独立示例文档，原始字幕示例与合成夹具一致且可解析往返", async () => {
   const { parseTranscriptMarkdown, renderTranscriptMarkdown } = await import("@fukangz/core-bilibili-subtitles");
   const readme = await readFile(new URL("README.md", root), "utf8");
   const fixture = await readFile(new URL("packages/core/tests/fixtures/transcript.md", root), "utf8");
-  const marker = "```markdown\n";
-  const start = readme.indexOf(marker);
-  assert.notEqual(start, -1);
-  const end = readme.indexOf("```", start + marker.length);
-  assert.notEqual(end, -1);
-  const example = readme.slice(start + marker.length, end);
+  const example = await readFile(new URL("docs/examples/transcript.md", root), "utf8");
+  const polished = await readFile(new URL("docs/examples/transcript.polished.md", root), "utf8");
+  assert.ok(readme.includes('id="你能拿到什么从碎台词到可读文章"'));
+  assert.ok(readme.includes("(docs/examples/transcript.md)"));
+  assert.ok(readme.includes("(docs/examples/transcript.polished.md)"));
   assert.equal(example, fixture);
   for (const source of [example, fixture]) {
     const transcript = parseTranscriptMarkdown(source);
@@ -85,4 +84,7 @@ test("README 原始字幕示例与独立合成夹具一致，真实 core 入口�
     assert.equal(transcript.segments.at(-1).startSeconds, 149);
     assert.deepEqual(parseTranscriptMarkdown(renderTranscriptMarkdown(transcript)), transcript);
   }
+  assert.ok(polished.includes("kind: bilibili-polished-article"));
+  assert.ok(polished.includes("bvid: BV1example"));
+  assert.ok(polished.includes("[▶ 0:35](https://www.bilibili.com/video/BV1example/?p=1&t=35)"));
 });
