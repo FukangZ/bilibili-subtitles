@@ -3,7 +3,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { test } from "node:test";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API, ModuleKind } from "typescript/sync";
 import * as core from "@fukangz/core-bilibili-subtitles";
 import { encodeQrLines, encodeQrModules, loadPrompts, redact } from "@fukangz/core-bilibili-subtitles";
 
@@ -30,19 +31,23 @@ test("包根只暴露显式公共运行时导出，内部路径不可导入", as
   }
 });
 
-test("编译后的公共声明保留全部签名关联类型，不暴露内部客户端类型", () => {
+test("编译后的公共声明保留全部签名关联类型，不暴露内部客户端类型", (t) => {
+  const api = new API();
+  t.after(() => api[Symbol.dispose]());
   const file = path.join(root, "dist/index.d.ts");
-  const program = ts.createProgram([file], { module: ts.ModuleKind.NodeNext, noEmit: true, skipLibCheck: true });
+  const program = api.createProgram([file], { module: ModuleKind.NodeNext, noEmit: true, skipLibCheck: true });
   const source = program.getSourceFile(file);
   assert.ok(source);
-  const checker = program.getTypeChecker();
+  const { checker } = program.getProject();
   const module = checker.getSymbolAtLocation(source);
   assert.ok(module);
   const exported = checker.getExportsOfModule(module).map((symbol) => symbol.name).sort();
   assert.deepEqual(exported, [...runtimeExports, ...typeExports].sort());
 });
 
-test("core 源码只依赖本包、Node 和声明的运行时依赖，不依赖 Pi 或 CLI", async () => {
+test("core 源码只依赖本包、Node 和声明的运行时依赖，不依赖 Pi 或 CLI", async (t) => {
+  const api = new API();
+  t.after(() => api[Symbol.dispose]());
   const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   const dependencies = Object.keys(manifest.dependencies);
   assert.deepEqual(dependencies.sort(), ["qrcode-generator", "yaml"]);
@@ -53,7 +58,7 @@ test("core 源码只依赖本包、Node 和声明的运行时依赖，不依赖 
     assert.equal(entry.isFile(), true, `新源码目录需要加入边界扫描: ${entry.name}`);
     const file = path.join(sourceRoot, entry.name);
     const text = await readFile(file, "utf8");
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const { sourceFile: source } = api.createSourceFile(file, text);
     const imports: string[] = [];
     const visit = (node: ts.Node) => {
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -65,7 +70,7 @@ test("core 源码只依赖本包、Node 和声明的运行时依赖，不依赖 
         assert.ok(ts.isStringLiteral(argument), `${entry.name}: 动态依赖必须可静态检查`);
         imports.push(argument.text);
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(source);
     for (const specifier of imports) {

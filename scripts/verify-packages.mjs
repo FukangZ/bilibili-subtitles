@@ -37,6 +37,15 @@ export function packageProcessEnv(environment) {
   return Object.fromEntries(Object.entries(environment).filter(([key]) => key.toLowerCase() !== "npm_config_allow_scripts"));
 }
 
+export function parseWorkspacePacks(json) {
+  const report = JSON.parse(json);
+  assert.ok(report && typeof report === "object", "Invalid npm pack JSON report");
+  // npm 11 返回数组；npm 12 按包名返回对象。
+  const packs = Array.isArray(report) ? report : Object.values(report);
+  assert.equal(packs.length, names.length, "Expected one npm pack report per workspace");
+  return packs;
+}
+
 export async function verifyPackages({ offline = false } = {}) {
   await runPreflight(["--offline"]);
   const temporary = await mkdtemp(path.join(tmpdir(), "bili-packages-"));
@@ -49,8 +58,7 @@ export async function verifyPackages({ offline = false } = {}) {
   };
   try {
     await mkdir(consumer);
-    const packs = JSON.parse(runNpm(["pack", "--json", "--workspaces", "--ignore-scripts", "--pack-destination", temporary], root));
-    assert.equal(packs.length, names.length);
+    const packs = parseWorkspacePacks(runNpm(["pack", "--json", "--workspaces", "--ignore-scripts", "--pack-destination", temporary], root));
     const dependencies = {};
     const summary = [];
     for (const kind of names) {

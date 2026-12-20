@@ -15,11 +15,12 @@ runs:
         package-manager-cache: false
         node-version: ${{ inputs.node-version }}
         registry-url: https://registry.npmjs.org
-    # OIDC requires npm >= 11.5.1; keep all workflow environments aligned.
+    # npm 12 requires Node >=22.22.2 on 22.x and >=24.15.0 on 24.x.
+    # setup-node selects a current patch on each major before installing npm.
     - name: Prepare npm
       shell: bash
-      run: npm install --global npm@11.21.3
+      run: npm install --global npm@12.2.3
     - name: Prepare Pi test host
       if: inputs.pi-host == 'true'
       shell: bash
-      run: npm install --global @earendil-works/pi-coding-agent@1.5.2
+      run: npm install --global @earendil-works/pi-coding-agent@1.10.0

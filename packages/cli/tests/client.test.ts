@@ -76,6 +76,18 @@ test("config test uses at most 256 output tokens", async () => {
   assert.equal(body?.max_tokens ?? body?.max_completion_tokens, 256);
 });
 
+test("Chat Completions uses the system role for reasoning models on compatible gateways", async () => {
+  let messages: Array<{ role: string }> = [];
+  const fetch = async (_url: string, init?: RequestInit) => {
+    messages = JSON.parse(String(init?.body)).messages;
+    return chat("OK");
+  };
+  const client = createStageClient({ config: { ...config(), reasoningEffort: "high" }, fetch });
+  const result = await client.complete({ system: "system text", user: "prompt text" });
+  assert.equal(result.text, "OK");
+  assert.deepEqual(messages.map(({ role }) => role), ["system", "user"]);
+});
+
 test("pi-ai usage values pass through, including zero when the provider omits usage", async () => {
   const fetch = async () => chat("OK");
   const result = await createStageClient({ config: config(), fetch }).complete({ system: "system", user: "prompt" });
