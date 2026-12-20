@@ -19,19 +19,41 @@ async function download(input: Pick<Parameters<typeof downloadSubtitle>[0], "fet
   }
 }
 
-test("HTTP 限流、服务异常和网络错误重试两次，业务错误和坏 JSON 不重试", async () => {
-  const cases = [
-    ...[412, 429, 500, 503].map((status) => ({
+test("限流、风险拦截、服务异常和网络错误按类别重试，坏 JSON 不重试", async () => {
+  const cases: Array<{
+    name: string;
+    respond: () => Response;
+    code: string;
+    attempts: number;
+    messagePattern?: RegExp;
+  }> = [
+    {
+      name: "HTTP 412 安全拦截",
+      respond: () => new Response("<!doctype html><html><title>blocked</title></html>", {
+        status: 412,
+        headers: { "content-type": "text/html" },
+      }),
+      code: "SIGNATURE_REQUIRED",
+      attempts: 1,
+    },
+    ...[429, 500, 503].map((status) => ({
       name: `HTTP ${status}`,
       respond: () => new Response(null, { status }),
-      code: status < 500 ? "RATE_LIMITED" : "NETWORK_ERROR",
+      code: status === 429 ? "RATE_LIMITED" : "NETWORK_ERROR",
       attempts: 3,
     })),
     { name: "network", respond: () => { throw new Error("private network detail"); }, code: "NETWORK_ERROR", attempts: 3 },
     ...[401, 404].map((status) => ({ name: `HTTP ${status}`, respond: () => new Response(null, { status }), code: "NETWORK_ERROR", attempts: 1 })),
-    ...[[-101, "AUTH_REQUIRED"], [-403, "AUTH_REQUIRED"], [-352, "SIGNATURE_REQUIRED"], [-412, "RATE_LIMITED"], [-509, "RATE_LIMITED"]].map(([code, expected]) => ({
+    ...([[-101, "AUTH_REQUIRED"], [-403, "AUTH_REQUIRED"], [-352, "SIGNATURE_REQUIRED"], [-412, "RATE_LIMITED"], [-509, "RATE_LIMITED"]] as const).map(([code, expected]) => ({
       name: `business ${code}`, respond: () => Response.json({ code }), code: expected, attempts: 1,
     })),
+    {
+      name: "HTML API response",
+      respond: () => new Response("<!doctype html><html><title>blocked</title></html>", { headers: { "content-type": "text/html" } }),
+      code: "INVALID_RESPONSE",
+      attempts: 1,
+      messagePattern: /非 JSON 的 HTML 响应/,
+    },
     { name: "invalid JSON", respond: () => new Response("not JSON"), code: "INVALID_RESPONSE", attempts: 1 },
     { name: "missing code", respond: () => Response.json({}), code: "INVALID_RESPONSE", attempts: 1 },
   ];
@@ -45,6 +67,7 @@ test("HTTP 限流、服务异常和网络错误重试两次，业务错误和坏
       assert.ok(error instanceof SubtitleError);
       assert.equal(error.code, scenario.code, scenario.name);
       assert.doesNotMatch(error.message, /private network detail/);
+      if (scenario.messagePattern) assert.match(error.message, scenario.messagePattern);
       return true;
     });
     assert.equal(calls, scenario.attempts, scenario.name);

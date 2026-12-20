@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
 
-这个宿主无关的核心库可以下载 B 站已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。CLI、Pi 扩展与 dsh 插件都基于它构建，也可用于二次集成。
+这个宿主无关的核心库可以通过显式传入的登录 Cookie 搜索 B 站普通视频（`searchVideos`）、浏览自建收藏夹（`listFavoriteFolders`、`listFavoriteFolderResources`）、下载已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。Pi 扩展、dsh 插件、CLI 与其他集成都基于它构建。
 
 效果示例与各宿主的安装入口见 [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
 
@@ -20,7 +20,9 @@ npm install @fukangz/core-bilibili-subtitles
 
 | 用途 | 运行时导出 | 关联类型 |
 | --- | --- | --- |
-| 下载 | `downloadSubtitle` | `DownloadResult`、`FetchLike`、`CookieConfig` |
+| 视频搜索 | `searchVideos`、`VIDEO_SEARCH_PAGE_SIZE`、`VIDEO_SEARCH_ORDERS` | `SearchVideosResult`、`VideoSearchItem`、`VideoSearchOrder`、`CookieConfig` |
+| 自建收藏夹 | `listFavoriteFolders`、`listFavoriteFolderResources`、`FAVORITE_PAGE_SIZE` | `FavoriteFolder`、`FavoriteFolderListResult`、`FavoriteFolderResourcesResult`、`FavoriteResource` |
+| 下载 | `downloadSubtitle` | `DownloadResult`、`FetchLike` |
 | 润色与提示词 | `polishTranscript`、`validateStructure`、`loadPrompts` | `ModelInfo`、`StageClient`、`StageRequest`、`StageResult`、`PolishResult`、`Outline`、`OutlineSection`、`Prompts` |
 | 原始字幕 | `parseTranscriptMarkdown`、`renderTranscriptMarkdown` | `Transcript`、`Segment`、`TrackKind` |
 | 配置 | `loadConfig`、`updateConfigFile` | `AppConfig`、`ConfigFile`、`ConfigSources`、`LoadConfigOptions`、`PolishConfig` |
@@ -35,7 +37,61 @@ npm install @fukangz/core-bilibili-subtitles
 
 `FileStore` 是可注入存储契约：`readFile(absolutePath, signal?)` 读取，`createIfAbsent(absolutePath, content, signal?)` 必须原子完整且不覆盖，已存在返回 `false`；不能以普通覆盖写入代替。
 
-除上表外不提供其他导入入口；HTTP 请求、路径处理、字幕归一化和文章渲染等由 `downloadSubtitle` / `polishTranscript` 工作流内部完成。
+除上表外不提供其他导入入口；HTTP 请求与响应处理、路径处理、字幕归一化和文章渲染等由 `searchVideos` / `listFavoriteFolders` / `listFavoriteFolderResources` / `downloadSubtitle` / `polishTranscript` 工作流内部完成。
+
+## 视频搜索
+
+`searchVideos` 需要调用方显式传入当前有效的 `CookieConfig`，先访问 `/x/web-interface/nav` 验证 `isLogin` 并取得 WBI key，再对 `/x/web-interface/wbi/search/type` 的查询参数签名。Cookie 只发送给 B 站 API；core 不读取用户凭据文件，也不调用模型。WBI 接口本身可以匿名调用，但各入口产品策略统一要求有效登录。结果中的 `videoCount` 是当前页过滤后、可交给既有视频/字幕流程处理的普通视频数；`totalResults` 是 B 站返回的原始总数，可能包括课程等被过滤结果，两者不能互换。
+
+```ts
+import { searchVideos } from "@fukangz/core-bilibili-subtitles";
+
+// 由适配层从独立、安全的用户凭据存储读取；不要硬编码或写入项目配置。
+const cookie = await readCookieFromSecureCredentialStore();
+const result = await searchVideos({
+  keyword: "Rust 入门",
+  page: 1,
+  order: "click", // 默认值；也可用 totalrank、pubdate、dm、stow
+  cookie,
+  fetch: globalThis.fetch,
+});
+
+for (const video of result.videos) {
+  console.log(video.bvid, video.title, video.creator, video.durationSeconds);
+}
+// result.hasMore / result.nextPage 由服务端有效的总页数推导；缺失或无效时保持 undefined。
+```
+
+每页固定为 `VIDEO_SEARCH_PAGE_SIZE`（20）。`keyword` 去除首尾空白，`page` 从 1 开始，排序默认 `click`（最多播放）。搜索结果的标题会移除 B 站高亮 `<em>` 标签，并解码以分号结尾的 HTML 4.01 命名实体（另含 HTML5 的 `apos`）及十进制、十六进制数字字符引用；未知实体名称保留原文。仅保留类型为 `video` 且 BV 号可由既有视频地址解析器接受的条目。标题、简介、作者、封面、时长、发布时间、分类、标签与互动统计按可用字段返回；无法解析的字段省略，不伪造为零。
+
+缺少 Cookie 或 `/nav` 未确认登录时会以 `AUTH_REQUIRED` 拒绝搜索；HTTP 限流、业务风控代码和无效响应也会抛出 `SubtitleError`，不会返回看似成功的空列表。错误消息不透传 B 站响应正文或未知业务码。
+
+## 浏览自建收藏夹
+
+`listFavoriteFolders` 需要调用方显式传入当前有效的 `CookieConfig`，先请求 `/x/web-interface/nav` 验证 `isLogin` 并取得当前账号 `mid`，再请求 `/x/v3/fav/folder/created/list-all` 列出当前账号创建的自建收藏夹（包含空夹和私密夹）。每项返回完整收藏夹 ID `id`、`title`、目录返回时的资源数快照 `mediaCount`，以及按 `attr & 1` 解析的可选 `isPrivate`。
+
+`listFavoriteFolderResources` 按完整收藏夹 ID 请求 `/x/v3/fav/resource/list` 读取单页收藏夹资源条目，`page` 默认为 `1`，每页固定为 `FAVORITE_PAGE_SIZE`（20），不自动翻页。所有条目都会保留；仅 `bvid` 能被既有视频地址解析器接受时将 `eligibleForSubtitleDownload` 设为 `true`，否则省略 `bvid` 并附 `subtitleDownloadUnavailableReason`。同时返回 `hasMore` 与 `emptyPageHasMore`（本页为空但服务端仍报告有后续页）。
+
+```ts
+import {
+  listFavoriteFolders,
+  listFavoriteFolderResources,
+} from "@fukangz/core-bilibili-subtitles";
+
+const cookie = await readCookieFromSecureCredentialStore();
+const { folders } = await listFavoriteFolders({ cookie, fetch: globalThis.fetch });
+if (folders[0]) {
+  const page = await listFavoriteFolderResources({
+    folderId: folders[0].id,
+    page: 1,
+    cookie,
+    fetch: globalThis.fetch,
+  });
+  console.log(page.hasMore, page.emptyPageHasMore, page.resources);
+}
+```
+
+缺少 Cookie 或 `/nav` 未确认登录时会抛出 `AUTH_REQUIRED`；`folderId` 或 `page` 不是正安全整数时抛出 `INVALID_INPUT`；响应结构无效时会抛出 `INVALID_RESPONSE`，不会返回看似成功的空列表。core 不读取用户凭据文件，也不调用模型。
 
 ## 下载与轨道降级
 
@@ -87,7 +143,7 @@ const result = await polishTranscript({
 ## 配置与文件安全
 
 - `loadConfig({ userFile, projectFile?, projectTrusted, extend? })` 处理普通配置中的 `polish.timeoutMs`；模型字段由适配层的 `extend({ user, project })` 校验。
-- 不可信项目文件完全不读取；可信项目文件也不得包含 `cookie`。`CookieConfig` 由适配层传给 `downloadSubtitle`，core 不读取或持久化凭据。输出默认固定为 `.subtitles`，字幕语言轨道采用 core 内置排序。
+- 不可信项目文件完全不读取；可信项目文件也不得包含 `cookie`。`CookieConfig` 由适配层传给 `searchVideos`、`listFavoriteFolders`、`listFavoriteFolderResources` 与 `downloadSubtitle`，core 不读取或持久化凭据。输出默认固定为 `.subtitles`，字幕语言轨道采用 core 内置排序。
 - `updateConfigFile({ file, label, signal?, update, messages? })` 为宿主普通配置写入提供安全原子更新流程；回调接收现有 JSON 对象（文件不存在时为空对象），必须返回 JSON 对象。可通过 `messages` 定制 `notFile`、`invalidJson`、`invalidObject`、`readFailure` 和 `saveFailure` 文案；并发更新的串行化由调用方负责。
 - `downloadSubtitle`、`polishTranscript` 仅接受相对传入 `cwd` 且规范化后无字面越界的输入/输出路径，重复输出自动编号，不覆盖已有文件或原始字幕。默认 Node 实现不防护工作目录内的符号链接逃逸，不构成隔离沙箱；保存前输入复核也不构成跨文件事务。
 - 下载请求仅向 B 站 API 发送 Cookie；字幕正文只允许 HTTPS `hdslb.com` 及其子域，重定向逐跳验证且不携带 Cookie。
@@ -127,7 +183,7 @@ core 不提供宿主命令建议；适配层按 code 补充登录、认证或配
 | `NO_SUBTITLE` | 当前分 P 没有字幕或正文为空。 |
 | `LANGUAGE_NOT_AVAILABLE` | 公共错误码为类型兼容保留。缺少中文字幕时，下载会自动选取已有外语轨道。 |
 | `POLISH_LANGUAGE_UNSUPPORTED` | 为兼容既有调用方保留的公共错误码。 |
-| `SIGNATURE_REQUIRED` | B 站业务码 `-352`，当前未计算 WBI 签名。 |
+| `SIGNATURE_REQUIRED` | B 站网关触发安全拦截（如 HTTP 412）或接口返回风险校验 / 签名要求（如业务码 `-352`）。 |
 | `RATE_LIMITED` | B 站或模型接口限流。 |
 | `NETWORK_ERROR` | B 站请求失败或超时。 |
 | `INVALID_RESPONSE` | B 站数据/时间戳不合法，或模型流结构无法识别；无效的模型用量块视为未报告，不影响正文交付。 |

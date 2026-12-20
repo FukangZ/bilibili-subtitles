@@ -2,6 +2,7 @@ import { cancelled, isSubtitleError, SubtitleError } from "./errors.js";
 import { isRecord, throwIfCancelled } from "./guards.js";
 import { isChineseLanguage } from "./transcript.js";
 import { parseBilibiliVideoUrl, type VideoUrlFailure } from "./video-url.js";
+import { parseWbiKeys, signWbiQuery } from "./wbi.js";
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -70,6 +71,10 @@ export interface BilibiliClient {
   getView(bvid: string): Promise<ViewData>;
   getPlayer(bvid: string, cid: number): Promise<{ tracks: SubtitleTrack[]; loginRequired: boolean }>;
   getSubtitle(url: string): Promise<SubtitleCue[]>;
+  getSearchPage(keyword: string, page: number, order: string): Promise<unknown>;
+  getCurrentAccount(): Promise<unknown>;
+  getCreatedFavoriteFolders(mid: number): Promise<unknown>;
+  getFavoriteFolderResources(folderId: number, page: number): Promise<unknown>;
 }
 
 export function parseVideoSource(source: string): { bvid: string; page?: number } {
@@ -132,12 +137,48 @@ export function createBilibiliClient(options: {
     },
     async getSubtitle(subtitleUrl) {
       const url = assertSubtitleUrl(subtitleUrl);
-      const body = await getJson(url, false, SUBTITLE_TIMEOUT_MS);
+      const body = await getJson(url, false, SUBTITLE_TIMEOUT_MS, "subtitle");
       return parseCues(body);
+    },
+    async getSearchPage(keyword, page, order) {
+      const account = await getJson(new URL("https://api.bilibili.com/x/web-interface/nav"), true, timeoutMs);
+      if (!isRecord(account) || account.isLogin !== true) {
+        throw new SubtitleError("AUTH_REQUIRED", "哔哩哔哩登录状态无效，请重新登录后重试");
+      }
+      const keys = parseWbiKeys(account);
+      const url = new URL("https://api.bilibili.com/x/web-interface/wbi/search/type");
+      url.search = signWbiQuery({
+        search_type: "video",
+        keyword,
+        page: String(page),
+        order,
+      }, keys);
+      return getJson(url, true, timeoutMs);
+    },
+    async getCurrentAccount() {
+      return getJson(new URL("https://api.bilibili.com/x/web-interface/nav"), true, timeoutMs);
+    },
+    async getCreatedFavoriteFolders(mid) {
+      const url = new URL("https://api.bilibili.com/x/v3/fav/folder/created/list-all");
+      url.searchParams.set("up_mid", String(mid));
+      return getJson(url, true, timeoutMs);
+    },
+    async getFavoriteFolderResources(folderId, page) {
+      const url = new URL("https://api.bilibili.com/x/v3/fav/resource/list");
+      url.searchParams.set("media_id", String(folderId));
+      url.searchParams.set("pn", String(page));
+      url.searchParams.set("ps", "20");
+      url.searchParams.set("platform", "web");
+      return getJson(url, true, timeoutMs);
     },
   };
 
-  async function getJson(url: URL, authenticated: boolean, timeout: number): Promise<unknown> {
+  async function getJson(
+    url: URL,
+    authenticated: boolean,
+    timeout: number,
+    target: "api" | "subtitle" = authenticated ? "api" : "subtitle",
+  ): Promise<unknown> {
     for (let attempt = 0; ; attempt += 1) {
       throwIfCancelled(options.signal);
       const timeoutSignal = AbortSignal.timeout(timeout);
@@ -145,10 +186,16 @@ export function createBilibiliClient(options: {
       let retryable = false;
       let failure: SubtitleError;
       try {
-        const response = await fetchManual(url, authenticated, signal);
-        if (response.status === 429 || response.status === 412) {
+        const response = await fetchManual(url, authenticated, signal, target);
+        if (response.status === 412) {
+          if (target === "api") {
+            throw new SubtitleError("SIGNATURE_REQUIRED", "B 站网关触发安全拦截或风险校验，当前请求无法完成");
+          }
+          throw new SubtitleError("NETWORK_ERROR", `请求失败（HTTP ${response.status}）：${url.hostname}${url.pathname}`);
+        }
+        if (response.status === 429) {
           retryable = true;
-          throw new SubtitleError("RATE_LIMITED", `请求被限流（HTTP ${response.status}）`);
+          throw new SubtitleError("RATE_LIMITED", "B 站请求触发限流，请稍后重试");
         }
         if (response.status >= 500) {
           retryable = true;
@@ -161,6 +208,12 @@ export function createBilibiliClient(options: {
         try {
           payload = JSON.parse(response.body) as unknown;
         } catch {
+          if (target === "api" && isHtmlResponse(response.contentType, response.body)) {
+            throw new SubtitleError(
+              "INVALID_RESPONSE",
+              "B 站 API 返回了非 JSON 的 HTML 响应",
+            );
+          }
           throw new SubtitleError("INVALID_RESPONSE", `响应不是 JSON：${url.hostname}${url.pathname}`);
         }
         return authenticated ? assertBilibiliOk(payload) ?? null : payload;
@@ -180,46 +233,66 @@ export function createBilibiliClient(options: {
     }
   }
 
-  async function fetchManual(url: URL, authenticated: boolean, signal: AbortSignal): Promise<{ status: number; body: string }> {
+  async function fetchManual(
+    url: URL,
+    authenticated: boolean,
+    signal: AbortSignal,
+    target: "api" | "subtitle",
+  ): Promise<{ status: number; body: string; contentType: string | null }> {
     let current = url;
     for (let hop = 0; hop <= 3; hop++) {
-      const headers = baseHeaders(current, authenticated, options.cookieHeader);
+      const headers = baseHeaders(current, authenticated, options.cookieHeader, target);
       const response = await options.fetch(current.toString(), { headers, signal, redirect: "manual" });
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get("location");
         if (!location) throw new SubtitleError("INVALID_RESPONSE", "重定向缺少 Location");
-        current = assertRedirect(current, location, authenticated);
+        current = assertRedirect(current, location, authenticated, target);
         continue;
       }
       const body = await response.text();
-      return { status: response.status, body };
+      return { status: response.status, body, contentType: response.headers.get("content-type") };
     }
     throw new SubtitleError("NETWORK_ERROR", "重定向次数过多");
   }
 }
 
-function baseHeaders(url: URL, authenticated: boolean, cookieHeader?: string): Record<string, string> {
+function isHtmlResponse(contentType: string | null, body: string): boolean {
+  if (contentType && /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)) return true;
+  return /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(body);
+}
+
+function baseHeaders(
+  url: URL,
+  authenticated: boolean,
+  cookieHeader: string | undefined,
+  target: "api" | "subtitle",
+): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json, text/plain, */*",
     "user-agent": USER_AGENT,
     referer: "https://www.bilibili.com",
   };
+  if (target === "api" && url.hostname !== API_HOST) {
+    throw new SubtitleError("INVALID_RESPONSE", "B 站 API 请求的目标主机不被允许");
+  }
+  if (target === "subtitle") assertSubtitleUrl(url.toString());
   if (authenticated) {
-    if (url.hostname !== API_HOST) {
-      throw new SubtitleError("INVALID_RESPONSE", "认证请求的目标主机不被允许");
-    }
+    if (target !== "api") throw new SubtitleError("INVALID_RESPONSE", "字幕请求不能携带认证信息");
     headers.origin = "https://www.bilibili.com";
     if (cookieHeader) headers.cookie = cookieHeader;
   }
   return headers;
 }
 
-function assertRedirect(from: URL, location: string, authenticated: boolean): URL {
+function assertRedirect(from: URL, location: string, authenticated: boolean, target: "api" | "subtitle"): URL {
   const next = new URL(location, from);
   if (next.protocol !== "https:") throw new SubtitleError("INVALID_RESPONSE", "只跟随 https 重定向");
-  if (authenticated) {
+  if (target === "api") {
     if (next.hostname !== API_HOST) {
-      throw new SubtitleError("INVALID_RESPONSE", `认证请求不能跳转到 ${next.hostname}`);
+      throw new SubtitleError(
+        "INVALID_RESPONSE",
+        authenticated ? "认证请求不能跳转到其他主机" : "B 站 API 请求不能重定向到其他主机",
+      );
     }
     return next;
   }
@@ -248,19 +321,18 @@ function assertBilibiliOk(payload: unknown): unknown {
     throw new SubtitleError("INVALID_RESPONSE", "接口响应缺少 code");
   }
   if (payload.code === 0) return payload.data;
-  const message = typeof payload.message === "string" ? payload.message : "接口返回失败";
   if (payload.code === -101 || payload.code === -403) {
     throw new SubtitleError("AUTH_REQUIRED", "需要登录或更新哔哩哔哩 Cookie");
   }
-  if (payload.code === -404) throw new SubtitleError("INVALID_INPUT", "视频不存在或不可见");
-  if (payload.code === -400) throw new SubtitleError("INVALID_INPUT", "视频请求参数被拒绝");
+  if (payload.code === -404) throw new SubtitleError("INVALID_INPUT", "目标资源不存在或不可见");
+  if (payload.code === -400) throw new SubtitleError("INVALID_INPUT", "B 站拒绝了请求参数");
   if (payload.code === -352) {
-    throw new SubtitleError("SIGNATURE_REQUIRED", "播放器接口拒绝了未签名请求，当前版本还没有 WBI 签名");
+    throw new SubtitleError("SIGNATURE_REQUIRED", "B 站接口触发风险校验或要求签名，当前版本无法完成此请求");
   }
   if (payload.code === -412 || payload.code === -509) {
-    throw new SubtitleError("RATE_LIMITED", message);
+    throw new SubtitleError("RATE_LIMITED", "B 站请求触发限流，请稍后重试");
   }
-  throw new SubtitleError("NETWORK_ERROR", `接口返回 ${payload.code}`);
+  throw new SubtitleError("NETWORK_ERROR", "B 站接口返回未知业务错误");
 }
 
 function parseView(data: unknown, expectedBvid: string): ViewData {

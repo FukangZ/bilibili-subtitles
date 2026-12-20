@@ -6,7 +6,7 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 看原始字幕、润色文章和视频链接的效果 | [主 README](../README.md#你能拿到什么从碎台词到可读文章) |
+| 看原始字幕、润色文章和视频链接的效果 | [主 README](../README.md#你能拿到什么从碎台词到可读文章) · [原始字幕示例](examples/transcript.md) · [润色文章示例](examples/transcript.polished.md) |
 | 在终端或通用 Coding Agent 中使用 | [CLI 与通用 Skill](../packages/cli/README.md) |
 | 在 Pi 中使用 | [Pi 扩展](../packages/pi/README.md) |
 | 在 DeepSeek Harness 中使用 | [dsh 插件](../packages/dsh/README.md) |
@@ -28,7 +28,17 @@
 - [CONTRIBUTING](../CONTRIBUTING.md)：环境准备、代码入口、测试、修改约束与交付要求。
 - [SECURITY](../SECURITY.md)：报告问题、秘密存储、网络与文件信任边界。
 - [按包发布](publishing.md)：构建与发布门禁、独立版本及发布操作的唯一说明。
-- [B 站字幕协议调研](research/bilibili-subtitle-protocol.md)：字幕接口当前实际行为的记录。该接口由 B 站自行控制，可能随时调整，排查时以代码和实测为准。
+
+## B 站网页端协议
+
+| 目标 | 协议文档 |
+| --- | --- |
+| 了解统一响应格式、错误码、账号确认与 WBI 签名机制 | [公共约定](research/bilibili-web-common.md) |
+| 按关键词查找视频，读取标题、作者、播放量与分页信息 | [视频搜索](research/bilibili-search-protocol.md) |
+| 列出当前账户创建的收藏夹，按夹 ID 分页读取资源 | [收藏夹读取](research/bilibili-favorites-protocol.md) |
+| 从 BV 号和分 P 查找字幕轨道，获取逐行字幕正文 | [字幕获取](research/bilibili-subtitle-protocol.md) |
+
+这些文档记录 B 站网页端非官方接口的协议约定。接口由 B 站控制，可能随时调整。项目已实现的功能以对应包文档为准。
 
 ## 文档归属
 
