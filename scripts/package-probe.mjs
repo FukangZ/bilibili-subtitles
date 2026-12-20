@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { isPiHostPackage } from "./package-boundary.mjs";
+import { corePromptFiles, isPiHostPackage } from "./package-boundary.mjs";
 import * as core from "@fukangz/core-bilibili-subtitles";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
 const prompts = core.loadPrompts();
-for (const [file, content] of [["structure.md", prompts.structure], ["polish.md", prompts.polish]]) {
-  const url = import.meta.resolve("@fukangz/core-bilibili-subtitles/prompts/" + file);
+for (const [key, file] of Object.entries(corePromptFiles)) {
+  const content = prompts[key];
+  const url = import.meta.resolve("@fukangz/core-bilibili-subtitles/" + file);
   assert.ok((await realpath(fileURLToPath(url))).startsWith(here));
   assert.equal(await readFile(new URL(url), "utf8"), content);
   assert.ok(content.length > 100);

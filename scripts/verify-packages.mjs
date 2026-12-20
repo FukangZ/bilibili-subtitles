@@ -4,12 +4,14 @@ import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { corePromptFiles } from "./package-boundary.mjs";
 import { runPreflight } from "./preflight.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const names = ["core", "cli", "pi", "dsh"];
+const prompts = Object.values(corePromptFiles);
 const required = {
-  core: ["dist/index.js", "dist/index.d.ts", "prompts/structure.md", "prompts/polish.md"],
+  core: ["dist/index.js", "dist/index.d.ts", ...prompts],
   cli: ["dist/main.js", "skills/bilibili-subtitles/SKILL.md"],
   pi: ["src/index.ts", "src/model.ts", "bilibili-subtitles.example.json"],
   dsh: ["dist/index.js", "dist/index.d.ts", "client.js", "cordis.patch.yml", "icon.svg", "locale/en.json", "locale/zh.json"],
@@ -21,7 +23,7 @@ export function validatePackList(kind, files) {
   for (const entry of ["package.json", "README.md", "LICENSE", ...required[kind]]) assert.ok(paths.has(entry), `${kind}: missing ${entry}`);
   for (const entry of paths) {
     const permitted = ["package.json", "README.md", "LICENSE"].includes(entry)
-      || (kind === "core" && /^(dist\/.*\.(js|d\.ts)|prompts\/(structure|polish)\.md)$/.test(entry))
+      || (kind === "core" && (/^dist\/.*\.(js|d\.ts)$/.test(entry) || prompts.includes(entry)))
       || (kind === "cli" && /^(dist\/.*\.(js|d\.ts)|skills\/bilibili-subtitles\/SKILL\.md)$/.test(entry))
       || (kind === "pi" && /^(src\/.*\.ts|bilibili-subtitles\.example\.json)$/.test(entry))
       || (kind === "dsh" && /^(dist\/.*\.(js|d\.ts)|client\.js|cordis\.patch\.yml|icon\.svg|locale\/[^/]+\.json)$/.test(entry));

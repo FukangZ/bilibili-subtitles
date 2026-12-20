@@ -82,9 +82,16 @@ const downloadOutput: JsonSchemaNode = {
     language: { type: "string" },
     languageName: { type: "string" },
     kind: { type: "string" },
+    fallbackFromChinese: { type: "boolean" },
+    availableLanguages: { type: "array", items: { type: "string" } },
+    notice: { type: "string" },
     segmentCount: { type: "integer" },
     transcriptPath: { type: "string" },
   },
+  required: [
+    "bvid", "title", "page", "pageCount", "pageTitle", "language", "languageName", "kind",
+    "fallbackFromChinese", "availableLanguages", "segmentCount", "transcriptPath",
+  ],
 };
 
 const polishOutput: JsonSchemaNode = {
@@ -96,15 +103,19 @@ const polishOutput: JsonSchemaNode = {
     inputCount: { type: "integer" },
     model: { type: "string" },
     thinking: { type: "string" },
+    translated: { type: "boolean" },
+    sourceLanguage: { type: "string" },
+    notice: { type: "string" },
     warnings: { type: "array", items: { type: "string" } },
     usage: usageSchema,
   },
+  required: ["outputPath", "transcriptPath", "sectionCount", "inputCount", "model", "translated", "sourceLanguage", "warnings"],
 };
 export function createTools(deps: ToolDeps): ToolDefinition[] {
   return [
     {
       name: DOWNLOAD_TOOL,
-      description: "下载 B 站视频指定分 P 的现有中文字幕，保存为 Markdown，返回 transcriptPath。",
+      description: "下载 B 站视频指定分 P 的现有字幕，按中文、英文、其他外语依次自动选轨，保存为 Markdown，返回 transcriptPath。发生轨道降级时，向用户转述 notice 和可用语言。仅在用户要求润色时，将 transcriptPath 传给 bilibili_polish_subtitle。",
       parameters: downloadParameters,
       output: { schema: downloadOutput, render: (_args, value) => [{ type: "text", text: renderDownload(value as DownloadResult) }] },
       async execute(args, exec) {
@@ -131,7 +142,7 @@ export function createTools(deps: ToolDeps): ToolDefinition[] {
     },
     {
       name: POLISH_TOOL,
-      description: "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。",
+      description: "仅在用户要求润色或整理成文章时，将原始 B 站字幕整理为带视频时间链接的 Markdown 文章，返回 outputPath。外语字幕会自动翻译为简体中文，请向用户转述返回的 notice。会产生模型用量。",
       parameters: polishParameters,
       output: { schema: polishOutput, render: (_args, value) => [{ type: "text", text: renderPolish(value as PolishResult) }] },
       async execute(args, exec) {
@@ -254,6 +265,8 @@ export function renderDownload(result: DownloadResult): string {
     `标题：${result.title}`,
     `分P：${result.page}/${result.pageCount}${result.pageTitle ? `（${result.pageTitle}）` : ""}`,
     `语言：${result.language}（${result.languageName}，${result.kind}）`,
+    `可用语言：${result.availableLanguages.join("、")}`,
+    ...(result.notice ? [result.notice] : []),
     `字幕条数：${result.segmentCount}`,
     `transcriptPath: ${result.transcriptPath}`,
   ].join("\n");
@@ -264,6 +277,7 @@ export function renderPolish(result: PolishResult): string {
     "已生成润色文章。",
     `outputPath: ${result.outputPath}`,
     `transcriptPath: ${result.transcriptPath}`,
+    ...(result.notice ? [result.notice] : []),
     `章节数：${result.sectionCount}`,
     `输入条数：${result.inputCount}`,
     `模型：${result.model}`,

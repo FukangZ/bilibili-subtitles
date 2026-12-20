@@ -4,7 +4,8 @@ import { packageProcessEnv, validatePackList } from "./verify-packages.mjs";
 import { isPiHostPackage } from "./package-boundary.mjs";
 
 // 这些是契约夹具，不调用 npm；实际 tgz 安装由 verify:packages 独立执行。
-const core = ["package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts", "prompts/structure.md", "prompts/polish.md"];
+const prompts = ["prompts/structure.md", "prompts/polish.md", "prompts/structure-cross-lingual.md", "prompts/polish-cross-lingual.md"];
+const core = ["package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts", ...prompts];
 const files = (paths) => paths.map((path) => ({ path }));
 
 test("隔离安装允许 CLI 的 pi-ai 客户端，但拒绝 Pi 宿主 peer", () => {
@@ -24,7 +25,7 @@ test("npm子进程仅移除allow_scripts配置，保留原对象和无关字段"
 
 test("pack清单必须具有公共入口提示词和许可", () => {
   assert.doesNotThrow(() => validatePackList("core", files(core)));
-  for (const required of ["LICENSE", "dist/index.js", "prompts/structure.md"]) {
+  for (const required of ["LICENSE", "dist/index.js", ...prompts]) {
     assert.throws(() => validatePackList("core", files(core.filter((entry) => entry !== required))), /missing/);
   }
 });

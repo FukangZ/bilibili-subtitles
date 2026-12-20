@@ -3,6 +3,7 @@ import { stringify } from "yaml";
 import { isSubtitleError, SubtitleError } from "./errors.js";
 import { isRecord, throwIfCancelled } from "./guards.js";
 import type { ModelInfo, StageClient, StageRequest } from "./model.js";
+import { loadCrossLingualPrompts, type Prompts } from "./prompts.js";
 import {
   nodeFileStore, passthroughQueue, resolveInsideCwd, toPosixRelative, writeNewFile, type FileStore, type MutationQueue,
 } from "./store.js";
@@ -27,6 +28,12 @@ export interface Outline {
   sections: OutlineSection[];
 }
 
+interface Translation {
+  sourceLanguage: string;
+  sourceLanguageName: string;
+  targetLanguage: "zh-CN";
+}
+
 export interface PolishResult {
   outputPath: string;
   transcriptPath: string;
@@ -34,6 +41,9 @@ export interface PolishResult {
   inputCount: number;
   model: string;
   thinking?: string;
+  translated: boolean;
+  sourceLanguage: string;
+  notice?: string;
   warnings: string[];
   usage?: Usage;
   usageStatus: UsageStatus;
@@ -45,7 +55,7 @@ export async function polishTranscript(input: {
   cwd: string;
   model: ModelInfo;
   client: StageClient;
-  prompts: { structure: string; polish: string };
+  prompts: Prompts;
   signal?: AbortSignal;
   queue?: MutationQueue;
   files?: FileStore;
@@ -55,7 +65,11 @@ export async function polishTranscript(input: {
   const absolute = resolveInsideCwd(input.cwd, input.transcriptPath, "transcriptPath");
   const original = await readOriginal(files, absolute, input.signal);
   const transcript = parseTranscriptMarkdown(original.toString("utf8"));
-  assertChinese(transcript);
+  const translation: Translation | undefined = isChineseLanguage(transcript.language) ? undefined : {
+    sourceLanguage: transcript.language,
+    sourceLanguageName: transcript.languageName,
+    targetLanguage: "zh-CN",
+  };
   const desired = input.outputPath
     ? resolveInsideCwd(input.cwd, input.outputPath, "outputPath")
     : defaultPolishedPath(absolute);
@@ -79,32 +93,33 @@ export async function polishTranscript(input: {
   };
   try {
     throwIfCancelled(input.signal);
+    const crossLingualPrompts = translation ? loadCrossLingualPrompts(input.prompts) : undefined;
     input.onProgress?.("正在分析全文结构");
     const structure = await runJsonStage(
       complete,
       "structure",
-      input.prompts.structure,
-      structureUser(transcript),
+      crossLingualPrompts?.crossLingualStructure ?? input.prompts.structure,
+      structureUser(transcript, translation),
       (value) => validateStructure(value, transcript.segments),
       input.signal,
     );
     throwIfCancelled(input.signal);
-    input.onProgress?.("正在润色全文");
+    input.onProgress?.(translation ? "正在翻译并润色全文" : "正在润色全文");
     const prose = await runJsonStage(
       complete,
       "body",
-      input.prompts.polish,
-      polishUser(transcript, structure),
-      (value) => validateBodies(value, structure),
+      crossLingualPrompts?.crossLingualPolish ?? input.prompts.polish,
+      polishUser(transcript, structure, translation),
+      (value) => validateBodies(value, structure, translation),
       input.signal,
     );
-    const warnings = [...input.model.warnings, ...shorteningWarning(transcript, prose)];
     const article = renderArticle(
       transcript,
       structure,
       prose,
       input.model,
       path.relative(path.dirname(desired), absolute).split(path.sep).join("/"),
+      translation,
     );
     const queue = input.queue ?? passthroughQueue;
     const articlePath = await queue(path.dirname(desired), async () => {
@@ -120,7 +135,12 @@ export async function polishTranscript(input: {
       inputCount: transcript.segments.length,
       model: input.model.label,
       thinking: input.model.thinking,
-      warnings,
+      translated: translation !== undefined,
+      sourceLanguage: transcript.language,
+      ...(translation ? {
+        notice: `已将 ${translation.sourceLanguageName}（${translation.sourceLanguage}）字幕自动翻译并整理为简体中文文章。`,
+      } : {}),
+      warnings: [...input.model.warnings],
       usage: spent,
       usageStatus: usageStatus(reportedCalls, attemptedCalls),
     };
@@ -214,6 +234,7 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
 export function validateBodies(
   value: unknown,
   outline: Outline,
+  translation?: Translation,
 ): { value?: Array<{ id: string; text: string }>; errors: string[] } {
   if (!isRecord(value) || !Array.isArray(value.sections)) return { errors: ["sections 必须是数组"] };
   const expected = outline.sections.map((section) => section.id);
@@ -228,7 +249,49 @@ export function validateBodies(
     if (!text) errors.push(`${expected[index]} 的 text 不能为空`);
     bodies.push({ id: expected[index], text });
   });
+  if (errors.length === 0 && translation) {
+    const japanese = /^(?:ai-)?ja(?:-|$)/i.test(translation.sourceLanguage.trim());
+    const total: LetterCounts = { letters: 0, han: 0, kana: 0 };
+    const instruction = "疑似存在大段未翻译外语，请将所有章节正文完整翻译为简体中文";
+    for (const body of bodies) {
+      const counts = countLetters(body.text);
+      total.letters += counts.letters;
+      total.han += counts.han;
+      total.kana += counts.kana;
+      if (hasUntranslatedProse(counts, japanese)) errors.push(`${body.id} ${instruction}`);
+    }
+    if (errors.length === 0 && hasUntranslatedProse(total, japanese)) errors.push(`全篇正文${instruction}`);
+  }
   return errors.length > 0 ? { errors } : { value: bodies, errors: [] };
+}
+
+interface LetterCounts {
+  letters: number;
+  han: number;
+  kana: number;
+}
+
+function countLetters(text: string): LetterCounts {
+  const counts: LetterCounts = { letters: 0, han: 0, kana: 0 };
+  // 常见 Markdown 代码块和行内代码可以保留原文，不参与正文语言比例。
+  const prose = text
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?^ {0,3}\1[ \t]*\r?$/gm, "")
+    .replace(/`[^`\r\n]+`/g, "");
+  for (const char of prose) {
+    if (!/\p{L}/u.test(char)) continue;
+    counts.letters += 1;
+    if (/\p{Script=Han}/u.test(char)) counts.han += 1;
+    if (/[\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u.test(char)) counts.kana += 1;
+  }
+  return counts;
+}
+
+function hasUntranslatedProse(counts: LetterCounts, japanese: boolean): boolean {
+  // 仅检查足够长的正文；日语原文可能包含大量汉字，需要额外判断假名比例。
+  return counts.letters >= 40 && (
+    counts.han / counts.letters < 0.2 ||
+    (japanese && counts.kana / counts.letters >= 0.25)
+  );
 }
 
 export function renderArticle(
@@ -237,6 +300,7 @@ export function renderArticle(
   bodies: readonly { id: string; text: string }[],
   model: ModelInfo,
   sourceTranscript: string,
+  translation?: Translation,
 ): string {
   const metadata = {
     schemaVersion: 1,
@@ -258,7 +322,12 @@ export function renderArticle(
     page: transcript.page,
     pageTitle: transcript.pageTitle,
     source: transcript.sourceUrl,
-    language: transcript.language,
+    language: translation?.targetLanguage ?? transcript.language,
+    ...(translation ? {
+      sourceLanguage: translation.sourceLanguage,
+      sourceLanguageName: translation.sourceLanguageName,
+      translated: true,
+    } : {}),
     trackKind: transcript.trackKind,
     model: model.label,
     ...(model.thinking !== undefined ? { thinking: model.thinking } : {}),
@@ -296,30 +365,23 @@ function formatClock(seconds: number): string {
   return `${minutes}:${String(remain).padStart(2, "0")}`;
 }
 
-function shorteningWarning(transcript: Transcript, bodies: readonly { text: string }[]): string[] {
-  const source = transcript.segments.reduce((total, segment) => total + segment.text.length, 0);
-  const polished = bodies.reduce((total, body) => total + body.text.length, 0);
-  if (source >= 200 && polished < source * 0.35) {
-    return [`润色正文明显短于字幕（${polished}/${source} 字）。校验只能确认章节对齐，不能证明没有漏掉内容。`];
-  }
-  return [];
-}
-
-function structureUser(transcript: Transcript): string {
+function structureUser(transcript: Transcript, translation?: Translation): string {
   const header = [
     `视频标题：${transcript.videoTitle}`,
     `分P标题：${transcript.pageTitle}`,
     `分P：${transcript.page}`,
     `来源：${transcript.sourceUrl}`,
     `语言：${transcript.language}`,
+    ...(translation ? [`语言名称：${translation.sourceLanguageName}`] : []),
   ].join("\n");
   const lines = transcript.segments.map((segment) => `${segment.id}\t${segment.startSeconds}\t${segment.text}`).join("\n");
   return `${header}\n\n字幕：\n${lines}`;
 }
 
-function polishUser(transcript: Transcript, outline: Outline): string {
+function polishUser(transcript: Transcript, outline: Outline, translation?: Translation): string {
   return JSON.stringify(
     {
+      ...translation,
       title: outline.title,
       sections: outline.sections.map((section) => {
         const payload: { id: string; heading?: string; text: string } = {
@@ -345,12 +407,6 @@ function parseModelJson(text: string): { ok: true; value: unknown } | { ok: fals
     return { ok: true, value: JSON.parse(fenced?.[1] ?? trimmed) as unknown };
   } catch {
     return { ok: false };
-  }
-}
-
-function assertChinese(transcript: Transcript): void {
-  if (!isChineseLanguage(transcript.language)) {
-    throw new SubtitleError("POLISH_LANGUAGE_UNSUPPORTED", `第一版只润色中文字幕，不会把 ${transcript.language} 翻译成中文`);
   }
 }
 

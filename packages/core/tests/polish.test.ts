@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import type { FileStore, ModelInfo, Usage } from "@fukangz/core-bilibili-subtitles";
+import type { FileStore, ModelInfo, StageRequest, Usage } from "@fukangz/core-bilibili-subtitles";
 import { SubtitleError } from "@fukangz/core-bilibili-subtitles";
-import { polishTranscript, validateStructure } from "@fukangz/core-bilibili-subtitles";
+import { loadPrompts, polishTranscript, validateStructure } from "@fukangz/core-bilibili-subtitles";
 import { passthroughQueue } from "@fukangz/core-bilibili-subtitles";
 import { renderTranscriptMarkdown, type Transcript } from "@fukangz/core-bilibili-subtitles";
 
@@ -127,6 +127,339 @@ test("两次成功调用生成跳转链接，第二阶段只有章节正文，�
     assert.match(article, /## 第一个主题 \[▶ 1:01\]\(https:\/\/www\.bilibili\.com\/video\/BV1test\/\?p=2&t=61\)/);
     assert.equal(article.includes("12"), true);
     assert.equal((await readFile(path.join(cwd, file))).equals(before), true);
+  });
+});
+
+test("外语字幕用两阶段全文请求直接生成中文文章，保留来源和原片锚点", async () => {
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "ai-en",
+    languageName: "English (AI)",
+    trackKind: "ai",
+    segments: [
+      { id: 1, startSeconds: 0, text: "Today we will look at inference." },
+      { id: 2, startSeconds: 61, text: "Look at the graph on the right:" },
+      { id: 3, startSeconds: 61, text: "PyTorch handled two billion tokens." },
+      { id: 4, startSeconds: 80, text: "This video is sponsored by Example." },
+    ],
+  };
+  const outline = {
+    title: "用 PyTorch 做推理",
+    sections: [
+      { kind: "intro", startSegmentId: 1 },
+      { kind: "chapter", heading: "PyTorch 吞吐量", level: 2, startSegmentId: 2 },
+      { kind: "chapter", heading: "广告：Example 赞助", level: 2, startSegmentId: 4 },
+    ],
+  };
+  const prose = { sections: [
+    { id: "section-1", text: "今天我们来看看推理。" },
+    { id: "section-2", text: "看右边这张图，PyTorch 处理了 20 亿个 Token。" },
+    { id: "section-3", text: "本视频由 Example 赞助。" },
+  ] };
+  await withTranscript(foreign, async (cwd, file) => {
+    const existingPath = path.join(cwd, "transcript.polished.md");
+    await writeFile(existingPath, "已有文章\n");
+    const before = await readFile(path.join(cwd, file));
+    const requests: StageRequest[] = [];
+    const result = await polishTranscript({
+      transcriptPath: file,
+      cwd,
+      model: model(),
+      prompts: { ...prompts, crossLingualStructure: "translation-outline", crossLingualPolish: "translation-body" },
+      client: { async complete(request) {
+        requests.push(request);
+        return { text: JSON.stringify(request.context?.stage === "structure" ? outline : prose), usage: usage(5, 2) };
+      } },
+    });
+
+    assert.deepEqual(requests.map((request) => [request.system, request.context]), [
+      ["translation-outline", { stage: "structure", attempt: 1 }],
+      ["translation-body", { stage: "body", attempt: 1 }],
+    ]);
+    assert.match(requests[0]!.user, /语言：ai-en\n语言名称：English \(AI\)/);
+    assert.match(requests[0]!.user, /1\t0\tToday we will look at inference\.\n2\t61\tLook at the graph on the right:\n3\t61\tPyTorch handled two billion tokens\.\n4\t80\tThis video is sponsored by Example\.$/);
+    assert.deepEqual(JSON.parse(requests[1]!.user), {
+      sourceLanguage: "ai-en",
+      sourceLanguageName: "English (AI)",
+      targetLanguage: "zh-CN",
+      title: "用 PyTorch 做推理",
+      sections: [
+        { id: "section-1", text: "Today we will look at inference." },
+        { id: "section-2", heading: "PyTorch 吞吐量", text: "Look at the graph on the right:\nPyTorch handled two billion tokens." },
+        { id: "section-3", heading: "广告：Example 赞助", text: "This video is sponsored by Example." },
+      ],
+    });
+    assert.equal(result.translated, true);
+    assert.equal(result.sourceLanguage, "ai-en");
+    assert.match(result.notice ?? "", /English \(AI\).*ai-en.*自动翻译.*简体中文/);
+    assert.equal(result.usageStatus, "complete");
+    assert.deepEqual(result.usage, usage(10, 4));
+
+    assert.equal(result.outputPath, "transcript.polished-2.md");
+    const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+    const metadata = parse(article.split("---")[1] ?? "");
+    assert.equal(metadata.language, "zh-CN");
+    assert.equal(metadata.sourceLanguage, "ai-en");
+    assert.equal(metadata.sourceLanguageName, "English (AI)");
+    assert.equal(metadata.translated, true);
+    assert.match(article, /## PyTorch 吞吐量 \[▶ 1:01\]\(https:\/\/www\.bilibili\.com\/video\/BV1test\/\?p=2&t=61\)/);
+    assert.match(article, /## 广告：Example 赞助 \[▶ 1:20\].*\n\n本视频由 Example 赞助。/);
+    assert.equal(await readFile(existingPath, "utf8"), "已有文章\n");
+    assert.deepEqual(await readFile(path.join(cwd, file)), before);
+  });
+});
+
+test("跨语润色拦截单节英文回显，即使其他章节已经翻译，修复后非覆盖保存并累计用量", async () => {
+  const echo = "Read the numbers from the chart before comparing the results. Keep the original measurements so that we can verify the comparison later.";
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "ai-en",
+    languageName: "English (AI)",
+    segments: [
+      { id: 1, startSeconds: 0, text: "Today we will explain how to read and compare measurements from different experiments." },
+      { id: 2, startSeconds: 61, text: echo },
+    ],
+  };
+  const intro = "今天我们来讲讲如何读懂不同实验的测量结果，并把它们放在一起比较。我们首先要了解图表上的数字分别代表什么，再讨论如何验证比较的结论。";
+  const translated = "比较结果之前，先读取图表中的数字。保存原始测量数据，以便之后验证比较的结果。";
+  await withTranscript(foreign, async (cwd, file) => {
+    const before = await readFile(path.join(cwd, file));
+    const existing = path.join(cwd, "transcript.polished.md");
+    await writeFile(existing, "已有文章\n");
+    const requests: StageRequest[] = [];
+    const result = await polishTranscript({
+      cwd, transcriptPath: file, model: model(), prompts,
+      client: { async complete(request) {
+        requests.push(request);
+        const response = request.context?.stage === "structure" ? structure() : { sections: [
+          { id: "section-1", text: intro },
+          { id: "section-2", text: request.context?.attempt === 1 ? echo : translated },
+        ] };
+        return { text: JSON.stringify(response), usage: usage(requests.length, 2) };
+      } },
+    });
+    assert.deepEqual(requests.map((request) => request.context), [
+      { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 }, { stage: "body", attempt: 2 },
+    ]);
+    assert.match(requests[2]!.user, /完整翻译为简体中文/);
+    assert.match(requests[2]!.user, /- section-2.*未翻译/);
+    assert.deepEqual(result.usage, usage(6, 6));
+    assert.equal(result.usageStatus, "complete");
+    assert.equal(result.outputPath, "transcript.polished-2.md");
+    const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+    assert.ok(article.includes(translated));
+    assert.ok(article.includes(intro));
+    assert.ok(!article.includes(echo));
+    assert.equal(await readFile(existing, "utf8"), "已有文章\n");
+    assert.deepEqual(await readFile(path.join(cwd, file)), before);
+  });
+});
+
+test("跨语润色拦截分散在多个短节中的英文回显，两次失败后不落盘并保留用量状态", async () => {
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "en-US",
+    languageName: "English",
+    segments: [
+      { id: 1, startSeconds: 0, text: "The chart shows the change." },
+      { id: 2, startSeconds: 61, text: "We compare both measurements." },
+      { id: 3, startSeconds: 80, text: "The result stays the same." },
+    ],
+  };
+  const outline = {
+    title: "比较测量结果",
+    sections: [
+      { kind: "intro", startSegmentId: 1 },
+      { kind: "chapter", heading: "测量值", level: 2, startSegmentId: 2 },
+      { kind: "chapter", heading: "结果", level: 2, startSegmentId: 3 },
+    ],
+  };
+  const echo = { sections: foreign.segments.map((segment) => ({ id: `section-${segment.id}`, text: segment.text })) };
+  for (const { status, reports, expectedUsage } of [
+    { status: "complete", reports: [usage(1, 2), usage(3, 4), usage(5, 6)], expectedUsage: usage(9, 12) },
+    { status: "partial", reports: [usage(1, 2), undefined, usage(5, 6)], expectedUsage: usage(6, 8) },
+    { status: "unknown", reports: [undefined, undefined, undefined], expectedUsage: undefined },
+  ]) {
+    await withTranscript(foreign, async (cwd, file) => {
+      const before = await readFile(path.join(cwd, file));
+      const requests: StageRequest[] = [];
+      await assert.rejects(polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          return {
+            text: JSON.stringify(request.context?.stage === "structure" ? outline : echo),
+            usage: reports[requests.length - 1],
+          };
+        } },
+      }), (error: unknown) => {
+        assert.ok(error instanceof SubtitleError);
+        assert.equal(error.code, "INVALID_MODEL_OUTPUT");
+        assert.deepEqual(error.details, { diagnostic: { stage: "body", attempt: 2, operation: "validate", reason: "invalid_output" } });
+        assert.deepEqual(error.usage, expectedUsage);
+        assert.equal(error.usageStatus, status);
+        assert.doesNotMatch(error.message + JSON.stringify(error), /The chart shows the change/);
+        return true;
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 }, { stage: "body", attempt: 2 },
+      ]);
+      assert.match(requests[2]!.user, /- 全篇正文.*未翻译.*完整翻译为简体中文/);
+      assert.deepEqual(await readdir(cwd), [file]);
+      assert.deepEqual(await readFile(path.join(cwd, file)), before);
+    });
+  }
+});
+
+test("跨语润色对日语原文检查平假名和片假名，即使汉字占比很高也进入正文修复", async () => {
+  for (const { language, original, translated, location } of [
+    {
+      language: "ja",
+      original: ["測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。", "以上です。"],
+      translated: ["比较测量结果时，先确认实验条件，再仔细说明记录的数值变化代表什么。", "以上就是全部内容。"],
+      location: "section-1",
+    },
+    {
+      language: " AI-JA-JP ",
+      original: ["新型コンピューターモデル、メモリーモジュール、グラフィックプロセッサー。", "実験条件、性能測定結果、比較対象、評価方法。"],
+      translated: ["新型计算机型号、内存模块和图形处理器。", "实验条件、性能测量结果、比较对象及评价方法。"],
+      location: "全篇正文",
+    },
+  ]) {
+    const foreign: Transcript = {
+      ...transcript(), language, languageName: "日本語",
+      segments: original.map((text, index) => ({ id: index + 1, startSeconds: index * 61, text })),
+    };
+    await withTranscript(foreign, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          const response = request.context?.stage === "structure" ? structure() : {
+            sections: (request.context?.attempt === 1 ? original : translated)
+              .map((text, index) => ({ id: `section-${index + 1}`, text })),
+          };
+          return { text: JSON.stringify(response), usage: usage(2, 1) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 }, { stage: "body", attempt: 2 },
+      ], language);
+      assert.match(requests[2]!.user, new RegExp(`- ${location}.*未翻译.*完整翻译为简体中文`));
+      assert.deepEqual(result.usage, usage(6, 3));
+      assert.equal(result.usageStatus, "complete");
+      const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+      for (const text of translated) assert.ok(article.includes(text));
+      for (const text of original) assert.ok(!article.includes(text));
+    });
+  }
+});
+
+test("跨语润色直接接受保留英文技术专名和代码片段的简体中文正文", async () => {
+  const outline = {
+    title: "推理示例",
+    sections: [
+      { kind: "intro", startSegmentId: 1 },
+      { kind: "chapter", heading: "函数", level: 2, startSegmentId: 2 },
+      { kind: "chapter", heading: "调用", level: 2, startSegmentId: 3 },
+    ],
+  };
+  const prose = { sections: [
+    { id: "section-1", text: "在 PyTorch 和 vLLM 中，GPU 显存用于缓存 Key 和 Value。每生成一个 Token，都要更新缓存。" },
+    { id: "section-2", text: "调用 `torch.nn.functional.scaled_dot_product_attention` 即可。" },
+    { id: "section-3", text: "示例代码如下：\n\n```python\nresult = model.generate(input_ids, attention_mask=attention_mask, max_new_tokens=128)\nprint(tokenizer.batch_decode(result, skip_special_tokens=True))\n```" },
+  ] };
+  for (const language of ["en", "ja"]) {
+    await withTranscript({ ...transcript(), language, languageName: language === "ja" ? "日本語" : "English" }, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          return { text: JSON.stringify(request.context?.stage === "structure" ? outline : prose) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 },
+      ], language);
+      const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+      for (const section of prose.sections) assert.ok(article.includes(section.text));
+    });
+  }
+});
+
+test("中文忠实润色保留长外语引文，跨语润色允许简短专名", async () => {
+  for (const { language, text } of [
+    { language: "zh-CN", text: "Read the numbers from the chart before comparing the results. Keep the original measurements for future reference." },
+    { language: "ai-zh", text: "測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。" },
+    { language: "en", text: "PyTorch" },
+  ]) {
+    await withTranscript({ ...transcript(), language, segments: [{ id: 1, startSeconds: 0, text }] }, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          return { text: JSON.stringify(request.context?.stage === "structure"
+            ? { title: "示例", sections: [{ kind: "intro", startSegmentId: 1 }] }
+            : { sections: [{ id: "section-1", text }] }) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 },
+      ], language);
+      assert.ok((await readFile(path.join(cwd, result.outputPath), "utf8")).includes(text));
+    });
+  }
+});
+
+test("中文轨道变体使用中文提示词并沿用源语言元数据", async () => {
+  const builtIn = loadPrompts();
+  for (const language of ["zh", "zh-CN", "zh-TW", "ai-zh", "ai-zh-Hans"]) {
+    await withTranscript({ ...transcript(), language }, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts: { ...builtIn, ...prompts },
+        client: { async complete(request) {
+          requests.push(request);
+          return { text: JSON.stringify(request.context?.stage === "structure" ? structure() : bodies()) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.system), [prompts.structure, prompts.polish], language);
+      assert.doesNotMatch(requests[1]!.user, /"sourceLanguage"|"targetLanguage"/);
+      assert.equal(result.translated, false);
+      assert.equal(result.sourceLanguage, language);
+      assert.equal(Object.hasOwn(result, "notice"), false);
+      const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+      assert.match(article, new RegExp(`^language: ${language}$`, "m"));
+      assert.doesNotMatch(article, /^(sourceLanguage|sourceLanguageName|translated):/m);
+    });
+  }
+});
+
+test("既有两字段提示词调用方对外语字幕使用内置跨语提示词", async () => {
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "ja",
+    languageName: "日本語",
+    segments: [{ id: 1, startSeconds: 12, text: "図をご覧ください。" }],
+  };
+  const builtIn = loadPrompts();
+  await withTranscript(foreign, async (cwd, file) => {
+    const systems: string[] = [];
+    const result = await polishTranscript({
+      cwd, transcriptPath: file, model: model(), prompts,
+      client: { async complete(request) {
+        systems.push(request.system);
+        return { text: JSON.stringify(request.context?.stage === "structure"
+          ? { title: "图示", sections: [{ kind: "chapter", heading: "看图", startSegmentId: 1, level: 2 }] }
+          : { sections: [{ id: "section-1", text: "请看这张图。" }] }) };
+      } },
+    });
+    assert.deepEqual(systems, [builtIn.crossLingualStructure, builtIn.crossLingualPolish]);
+    assert.equal(result.translated, true);
+    assert.equal(result.sourceLanguage, "ja");
   });
 });
 
@@ -326,7 +659,7 @@ test("最终用量区分未知、部分阶段报告和真实零值", async () =>
   });
 });
 
-test("截断和取消不留下文章，外语和润色文件在模型调用前失败", async () => {
+test("截断和取消不留下文章，润色文件在模型调用前失败", async () => {
   await withTranscript(transcript(), async (cwd, file) => {
     await assert.rejects(
       () => polishTranscript({
@@ -365,24 +698,6 @@ test("截断和取消不留下文章，外语和润色文件在模型调用前�
     );
     assert.equal(calls, 1);
     assert.deepEqual(await readdir(cwd), ["transcript.md"]);
-  });
-
-  const foreign = transcript();
-  foreign.language = "en";
-  await withTranscript(foreign, async (cwd, file) => {
-    await assert.rejects(
-      () => polishTranscript({
-        transcriptPath: file,
-        cwd,
-        model: model(),
-        prompts,
-        queue: passthroughQueue,
-        client: { complete: async () => {
-          throw new Error("不应调用");
-        } },
-      }),
-      /POLISH_LANGUAGE_UNSUPPORTED/,
-    );
   });
 
   await withTranscript(transcript(), async (cwd, file) => {
@@ -642,14 +957,14 @@ test("失败和取消保留已完成阶段与修复的用量，且不重复累�
   }
 });
 
-test("外语轨道明确拒绝翻译，异常变短只警告", async () => {
+test("短正文仅保留模型适配器报告的告警", async () => {
   const long = transcript();
   long.segments = long.segments.map((segment) => ({ ...segment, text: "内容".repeat(80) }));
   await withTranscript(long, async (cwd, file) => {
     const result = await polishTranscript({
       transcriptPath: file,
       cwd,
-      model: model(),
+      model: { ...model(), warnings: ["adapter-warning"] },
       prompts,
       queue: passthroughQueue,
       client: { complete: async (request) => ({
@@ -662,7 +977,7 @@ test("外语轨道明确拒绝翻译，异常变短只警告", async () => {
         usage: usage(1, 1),
       }) },
     });
-    assert.match(result.warnings.join("\n"), /明显短于字幕/);
+    assert.deepEqual(result.warnings, ["adapter-warning"]);
     const article = await readFile(path.join(cwd, result.outputPath), "utf8");
     assert.match(article, /太短/);
   });

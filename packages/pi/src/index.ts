@@ -34,11 +34,11 @@ const downloadTool = defineTool({
   name: "bilibili_download_subtitle",
   label: "下载哔哩哔哩字幕",
   description:
-    "下载 B 站视频指定分 P 的现有中文字幕，保存为 Markdown，返回 transcriptPath。",
-  promptSnippet: "下载哔哩哔哩现有中文字幕。",
+    "下载 B 站视频指定分 P 的现有字幕，按中文、英文、其他外语依次自动选轨，保存为 Markdown，返回 transcriptPath。",
+  promptSnippet: "下载哔哩哔哩现有字幕。",
   promptGuidelines: [
-    "用户请求下载字幕时，直接调用 bilibili_download_subtitle；仅在用户要求润色或整理成文章时，将返回的 transcriptPath 传给 bilibili_polish_subtitle。",
-    "bilibili_download_subtitle 没有中文字幕时，说明原因，不自行改做媒体下载、语音识别或翻译；默认交付文件路径和简短结果，不额外读取生成文件；用户要求查看、检查或讨论内容时再读取。",
+    "用户请求下载字幕时，直接调用 bilibili_download_subtitle。仅在用户要求润色或整理成文章时，将返回的 transcriptPath 传给 bilibili_polish_subtitle。",
+    "bilibili_download_subtitle 返回轨道降级时，向用户转述 notice 并说明可用语言。没有可用字幕时，说明原因，不自行改做媒体下载、语音识别或翻译。默认交付文件路径和简短结果，不额外读取生成文件，仅在用户要求查看、检查或讨论内容时再读取。",
   ],
   parameters: Type.Object({
     source: Type.String({ description: "BV 号或 bilibili.com/video/BV… 链接，不支持 b23.tv 短链。" }),
@@ -73,11 +73,11 @@ const polishTool = defineTool({
   name: "bilibili_polish_subtitle",
   label: "润色哔哩哔哩字幕",
   description:
-    "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。",
-  promptSnippet: "将下载的中文字幕润色成文章。",
+    "仅在用户要求润色或整理成文章时，将原始 B 站字幕整理为带视频时间链接的 Markdown 文章，返回 outputPath。外语字幕会自动翻译为简体中文。会产生模型用量。",
+  promptSnippet: "将下载的字幕润色成文章，外语自动译为简体中文。",
   promptGuidelines: [
     "bilibili_polish_subtitle 仅在用户要求润色、改写或整理成文章时调用；默认交付文件路径和简短结果，不额外读取生成文件；用户要求查看、检查或讨论内容时再读取。",
-    "bilibili_polish_subtitle 报告能力限制时，说明原因，不自行另起翻译流程。",
+    "bilibili_polish_subtitle 会自动翻译外语字幕，有翻译结果时向用户转述 notice。报告能力限制时，说明原因，不自行另起翻译流程。",
   ],
   parameters: Type.Object({
     transcriptPath: Type.String({ description: "工作目录内的原始 B 站字幕 Markdown 相对路径。使用下载结果时，原样传入 transcriptPath，不要重建路径。" }),
@@ -194,6 +194,8 @@ function renderDownload(result: DownloadResult): string {
     `标题：${result.title}`,
     `分P：${result.page}/${result.pageCount}${result.pageTitle ? `（${result.pageTitle}）` : ""}`,
     `语言：${result.language}（${result.languageName}，${result.kind}）`,
+    `可用语言：${result.availableLanguages.join("、")}`,
+    ...(result.notice ? [result.notice] : []),
     `字幕条数：${result.segmentCount}`,
     `transcriptPath: ${result.transcriptPath}`,
   ].join("\n");
@@ -204,6 +206,7 @@ function renderPolish(result: PolishResult): string {
     "已生成润色文章。",
     `outputPath: ${result.outputPath}`,
     `transcriptPath: ${result.transcriptPath}`,
+    ...(result.notice ? [result.notice] : []),
     `章节数：${result.sectionCount}`,
     `输入条数：${result.inputCount}`,
     `模型：${result.model}`,

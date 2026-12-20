@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="wf-title wf-desc">
   <title id="wf-title">bilibili-subtitles 整理流程：下载原始字幕 + 两阶段润色</title>
-  <desc id="wf-desc">整理流程：先下载，输入 BV 号或视频链接，按人工优先于 AI、简体优先于繁体挑选最佳中文字幕保存为 transcript.md（不调用模型）；再润色，结构阶段由大模型通读全文生成总标题并切分多级章节，正文阶段按章节合拢碎句、修正同音错字，并挂上原视频时间跳转链接组装为 transcript.polished.md。</desc>
+  <desc id="wf-desc">输入 BV 号或视频链接，按中文、英文、其他外语的顺序选轨，保存为 transcript.md。按需两阶段润色，先生成总标题和章节结构，再按章生成正文并挂上原片跳转链接，组装为 transcript.polished.md。外语字幕在这两阶段译为简体中文。</desc>
 
   <!-- Outer Canvas Background -->
   <rect x="2" y="2" width="1196" height="326" rx="24" fill="#FFFDFB" stroke="#E7DFD7" stroke-width="2"/>
@@ -20,11 +20,11 @@
     <!-- Step Badge -->
     <circle cx="34" cy="34" r="16" fill="#57534E"/>
     <text x="34" y="40" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700" fill="#FFFFFF">1</text>
-    <text x="60" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="21" font-weight="800" fill="#18181B">下载最佳中文字幕</text>
+    <text x="60" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="21" font-weight="800" fill="#18181B">下载原始字幕</text>
 
     <text x="22" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">输入 BV 号或 B 站视频链接</text>
-    <text x="22" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 人工字幕优先于 AI 字幕</text>
-    <text x="22" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 简体中文优先于繁体中文</text>
+    <text x="22" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 中文 → 英文 → 其他外语</text>
+    <text x="22" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 同档优先选择人工轨道</text>
 
     <!-- Output File Pill -->
     <rect x="22" y="168" width="288" height="38" rx="10" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="1.2"/>
@@ -45,7 +45,7 @@
     <text x="34" y="40" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" font-weight="700" fill="#FFFFFF">2</text>
     <text x="60" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="21" font-weight="800" fill="#18181B">润色·结构生成</text>
 
-    <text x="22" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">大模型先通读完整原始字幕</text>
+    <text x="22" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">大模型先通读完整字幕</text>
     <text x="22" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 拟定贴合原意的文章总标题</text>
     <text x="22" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 划分导语与 ## / ### 多级章节</text>
 
@@ -69,7 +69,7 @@
     <text x="60" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="21" font-weight="800" fill="#18181B">润色·正文与组装</text>
 
     <text x="22" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">按章节分组精校，不删减原意</text>
-    <text x="22" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 合拢碎句、去口水词、修同音字</text>
+    <text x="22" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 修顺台词，外语译为简体中文</text>
     <text x="22" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">• 按每节起点挂上 [▶ 分:秒] 链接</text>
 
     <!-- Final Output File Pill -->

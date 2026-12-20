@@ -143,7 +143,7 @@ function statusText(state: ViewState): string {
   }
 }
 
-function text(value: string, width: number): string[] {
+function text(value: string, width: number): readonly string[] {
   return new Text(value, 0, 0).render(width);
 }
 

@@ -73,7 +73,7 @@ test("多P下载中文 AI 字幕，小数秒向下取整，cookie 不进入字�
       assert.match(url, /cid=22/);
       return json(player([
         track({ id: 2, lan: "en", lan_doc: "英语", subtitle_url: "https://i0.hdslb.com/en.json", author_mid: 9 }),
-        track({ id: 8, subtitle_url: "https://aisubtitle.hdslb.com/zh.json", ai_status: 2 }),
+        track({ id: 8, lan: " zh-CN ", subtitle_url: "https://aisubtitle.hdslb.com/zh.json", ai_status: 2 }),
       ]));
     }
     assert.equal(headers.get("cookie"), null);
@@ -91,8 +91,11 @@ test("多P下载中文 AI 字幕，小数秒向下取整，cookie 不进入字�
     });
     assert.equal(result.page, 2);
     assert.equal(result.pageCount, 2);
-    assert.equal(result.language, "zh-CN");
+    assert.equal(result.language, " zh-CN ");
     assert.equal(result.kind, "ai");
+    assert.equal(result.fallbackFromChinese, false);
+    assert.deepEqual(result.availableLanguages, [" zh-CN ", "en"]);
+    assert.equal("notice" in result, false);
     assert.equal(result.segmentCount, 2);
     assert.equal(result.transcriptPath, ".subtitles/BV1test-示例视频-p2/transcript.md");
     assert.equal("textPath" in result, false);
@@ -104,6 +107,7 @@ test("多P下载中文 AI 字幕，小数秒向下取整，cookie 不进入字�
     assert.equal(file.includes("endSeconds"), false);
     assert.equal(file.includes(".tmp"), false);
     const transcript = parseTranscriptMarkdown(file);
+    assert.equal(transcript.language, " zh-CN ");
     assert.equal(transcript.segments[0]?.startSeconds, 0);
     assert.equal(transcript.segments[1]?.text, "第二行 继续");
     assert.equal(transcript.segments[1]?.startSeconds, 1);
@@ -329,25 +333,66 @@ test("链接 p 与 page 冲突时不发请求；短链和缺页会失败", async
   });
 });
 
-test("没有字幕、需要登录和没有中文是不同错误", async () => {
-  const routes = new Map<string, unknown>([
-    ["empty", player([])],
-    ["login", player([], { need_login_subtitle: true })],
-    ["langs", player([track({ lan: "en", lan_doc: "英语", author_mid: 4, subtitle_url: "https://i0.hdslb.com/en.json" })])],
-  ]);
+test("没有中文字幕时，AI 英文轨优先于人工日文轨并保留源字幕", async () => {
+  const fetch = async (url: string) => {
+    if (url.includes("/view?")) return json(view([{ cid: 11, page: 1, part: "正片", duration: 4 }]));
+    if (url.includes("/wbi/v2")) return json(player([
+      track({ id: 1, lan: "ja", lan_doc: "日本語", author_mid: 5, subtitle_url: "//i0.hdslb.com/jp.json" }),
+      track({ id: 2, lan: " AI-EN-GB ", lan_doc: " English (auto) ", subtitle_url: "//i0.hdslb.com/en-2.json" }),
+      track({ id: 10, lan: " AI-EN-GB ", lan_doc: " English (auto) ", subtitle_url: "//i0.hdslb.com/en-10.json" }),
+    ]));
+    assert.equal(url, "https://i0.hdslb.com/en-10.json");
+    return json({ body: [{ from: 3, to: 4, content: "An English subtitle." }] });
+  };
   await withDir(async (cwd) => {
-    for (const [name, code] of [["empty", "NO_SUBTITLE"], ["login", "AUTH_REQUIRED"]] as const) {
-      const fetch = async (url: string) => json(url.includes("/view?") ? view() : routes.get(name));
+    const result = await downloadSubtitle({ source: "BV1test", cwd, config: config(), fetch, sleep: async () => undefined });
+    assert.equal(result.fallbackFromChinese, true);
+    assert.deepEqual(result.availableLanguages, [" AI-EN-GB ", "ja"]);
+    assert.match(result.notice ?? "", /没有中文字幕.*AI-EN-GB.*English \(auto\).*ai/);
+    assert.match(result.notice ?? "", /润色时会自动翻译为简体中文/);
+    assert.equal(result.transcriptPath, ".subtitles/BV1test-示例视频/transcript.md");
+    const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, result.transcriptPath), "utf8"));
+    assert.equal(saved.schemaVersion, 1);
+    assert.equal(saved.language, " AI-EN-GB ");
+    assert.equal(saved.languageName, " English (auto) ");
+    assert.equal(saved.trackKind, "ai");
+    assert.equal(saved.trackId, "10");
+    assert.deepEqual(saved.segments, [{ id: 1, startSeconds: 3, text: "An English subtitle." }]);
+  });
+});
+
+test("没有可用轨道时区分无字幕和需要登录", async () => {
+  await withDir(async (cwd) => {
+    for (const [needLogin, code] of [[false, "NO_SUBTITLE"], [true, "AUTH_REQUIRED"]] as const) {
+      const fetch = async (url: string) => {
+        if (url.includes("/view?")) return json(view());
+        if (url.includes("/wbi/v2")) return json(player([
+          track({ lan: "en", subtitle_url: "" }),
+          track({ lan: "ja", subtitle_url: "http://i0.hdslb.com/ja.json" }),
+        ], { need_login_subtitle: needLogin }));
+        assert.fail(`不应请求字幕正文：${url}`);
+      };
       await assert.rejects(
-        () => downloadSubtitle({ source: "BV1test", cwd, config: config(), fetch: fetch as typeof fetch, queue: passthroughQueue, sleep: async () => undefined }),
-        new RegExp(code),
+        () => downloadSubtitle({ source: "BV1test", cwd, config: config(), fetch, sleep: async () => undefined }),
+        { code },
       );
     }
-    const fetch = async (url: string) => json(url.includes("/view?") ? view([{ cid: 11, page: 1, part: "上", duration: 1 }]) : routes.get("langs"));
-    await assert.rejects(
-      () => downloadSubtitle({ source: "BV1test", cwd, config: config(), fetch: fetch as typeof fetch, queue: passthroughQueue, sleep: async () => undefined }),
-      /LANGUAGE_NOT_AVAILABLE[\s\S]*没有中文字幕[\s\S]*en/,
-    );
+  });
+});
+
+test("没有可用的中英文轨道时，其他语种按类别和固定偏好选取", async () => {
+  await withDir(async (cwd) => {
+    const result = await downloadOne(cwd, [
+      track({ id: 1, lan: "fr", ai_type: 1 }),
+      track({ id: 2, lan: "ko", author_mid: 5 }),
+      track({ id: 3, lan: "ja", lan_doc: "日本語", author_mid: 6 }),
+      track({ id: 4, lan: "en", subtitle_url: "https://example.test/en.json" }),
+      track({ id: 5, lan: "zh-CN", subtitle_url: "not-a-url" }),
+    ]);
+    assert.equal(result.language, "ja");
+    assert.equal(result.kind, "human");
+    assert.equal(result.fallbackFromChinese, true);
+    assert.deepEqual(result.availableLanguages, ["fr", "ja", "ko"]);
   });
 });
 

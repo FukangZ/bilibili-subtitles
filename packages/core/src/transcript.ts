@@ -107,7 +107,7 @@ export function parseTranscriptMarkdown(source: string): Transcript {
 }
 
 export function isChineseLanguage(language: string): boolean {
-  const value = language.toLowerCase();
+  const value = language.trim().toLowerCase();
   return value === "zh" || value.startsWith("zh-") || value.startsWith("ai-zh");
 }
 

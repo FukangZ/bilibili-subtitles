@@ -48,7 +48,7 @@ root `check` 会先 build；随后直接运行脚本与 workspace 测试避免�
 
 `npm run pack:core` / `pack:pi` / `pack:cli` / `pack:dsh` **仍是 dry-run**。`verify:packages` 才会真正生成四个 tgz，将四包装入无 workspace 链接、无 Pi peers 的临时消费项目（本地 core tgz 由临时清单关联，不回链仓库），检查：
 
-- core ESM 公共入口、两份公开 `prompts/*` 与 `loadPrompts()` 内容一致，内部路径不能绕过 exports。
+- core ESM 公共入口、四份公开 `prompts/*` 与 `loadPrompts()` 内容一致，内部路径不能绕过 exports。
 - CLI 的实际安装 bin `bili-subs --help` 与随包 `skills/bilibili-subtitles/SKILL.md`；不调用配置、登录、下载或模型。
 - Pi 的 TS 入口、源码与示例；dsh 的编译入口、声明、Web 客户端、补丁、图标及中英文 locale 存在。**这是文件验收，不是 Pi / dsh 宿主加载成功。**
 - 四份归档 / 安装包 LICENSE 与根文件逐字相同；没有测试、用户输出、个人规则、凭据或不在分发白名单内的文件。
@@ -70,7 +70,7 @@ node scripts/preflight.mjs cli-v0.1.0 --registry
 - 仅允许 `https://registry.npmjs.org/`，拒绝重定向、URL 认证信息 / query / fragment；每次 HTTP 请求最多 8 秒、无重试。core 归档上限 5 MiB，超限、缺 integrity、内容不符或不可取都失败，不静默降级为离线成功。
 - GitHub Actions 中 `GITHUB_REPOSITORY` 必须匹配目标身份（若提供）；本地检查使用已确认的固定元数据。该检查不证明远端仓库存在、scope 权限或 Trusted Publisher 生效。
 
-**门禁通过只代表注册表元数据与归档可获取 / 完整性通过，不代表真实从 registry 安装或运行。** 首个 core 发布后，由维护者在全新临时消费目录直接 `npm install @fukangz/core-bilibili-subtitles@<精确版本>`，不加 overrides / 本地 tgz、不使用 workspace；确认 core ESM 与两份公共提示词可用。保留结果后再给依赖适配包发布授权。CLI 发布后同理核验 registry 安装的 `bili-subs --help` 与 Skill；Pi / dsh 另需真实宿主兼容验收。这些首次发布后人工步骤尚未由本地测试完成。
+**门禁通过只代表注册表元数据与归档可获取 / 完整性通过，不代表真实从 registry 安装或运行。** 首个 core 发布后，由维护者在全新临时消费目录直接 `npm install @fukangz/core-bilibili-subtitles@<精确版本>`，不加 overrides / 本地 tgz、不使用 workspace。确认 core ESM 与发行包的公共提示词可用。保留结果后再给依赖适配包发布授权。CLI 发布后同理核验 registry 安装的 `bili-subs --help` 与 Skill；Pi / dsh 另需真实宿主兼容验收。这些首次发布后人工步骤尚未由本地测试完成。
 
 ## CI 与常规发布
 

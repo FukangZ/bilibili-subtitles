@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { apply, inject, name } from "../dist/index.js";
 import { COOKIE_KEY } from "../dist/credentials.js";
 import { createTools } from "../dist/tools.js";
-import { SubtitleError } from "@fukangz/core-bilibili-subtitles";
+import { parseTranscriptMarkdown, renderTranscriptMarkdown, SubtitleError, type DownloadResult, type PolishResult } from "@fukangz/core-bilibili-subtitles";
 import { exec, fakeHost, json, text, withDir } from "./helpers.ts";
 
 const view = {
@@ -57,8 +57,8 @@ test("工具定义使用精简说明并保留参数约束", async () => {
     apply(host.ctx, { get: () => ({}) });
     const download = host.tools.get("bilibili_download_subtitle")!;
     const polish = host.tools.get("bilibili_polish_subtitle")!;
-    assert.equal(download.description, "下载 B 站视频指定分 P 的现有中文字幕，保存为 Markdown，返回 transcriptPath。");
-    assert.equal(polish.description, "仅在用户要求润色或整理成文章时，将原始 B 站中文字幕忠实润色为带视频时间链接的 Markdown 文章，返回 outputPath。会产生模型用量。");
+    assert.match(download.description, /中文.*英文.*其他外语.*transcriptPath.*notice.*用户要求.*bilibili_polish_subtitle/);
+    assert.match(polish.description, /原始 B 站字幕.*视频时间链接.*outputPath.*外语.*自动翻译为简体中文.*notice.*模型用量/);
     const parameterDescriptions = (tool: typeof download) => Object.fromEntries(
       Object.entries(tool.parameters.properties ?? {}).map(([key, schema]) => [key, schema.description]),
     );
@@ -102,6 +102,111 @@ test("下载经 ctx.fs 写入工作目录，Cookie 只发给 API，渲染摘要"
     assert.match(rendered, /^已下载字幕。/);
     assert.match(rendered, /transcriptPath: out\//);
   });
+});
+
+test("dsh 交付日语轨道降级和自动翻译提示，累积正文格式修复用量", async () => {
+  await withDir(async (cwd) => {
+    const outline = JSON.stringify({ title: "示例", sections: [{ kind: "chapter", heading: "原始字幕", level: 2, startSegmentId: 1 }] });
+    const prose = JSON.stringify({ sections: [{ id: "section-1", text: "这是原始字幕。" }] });
+    const host = fakeHost({ cwd, streams: [text(outline), text("invalid JSON"), text(prose)] });
+    const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
+      if (url.includes("/view?")) return json(view);
+      if (url.includes("/wbi/v2")) return json({ code: 0, data: { subtitle: { subtitles: [
+        { id: 1, lan: "ko", lan_doc: "한국어", author_mid: 8, subtitle_url: "//i0.hdslb.com/ko.json" },
+        { id: 2, lan: "ja", lan_doc: "日本語", author_mid: 9, subtitle_url: "//i0.hdslb.com/ja.json" },
+      ] } } });
+      assert.equal(url, "https://i0.hdslb.com/ja.json");
+      return json({ body: [{ from: 0, to: 1, content: "これは元の字幕です。" }] });
+    } });
+    const result = await download.execute({ source: "BV1test" }, exec()) as DownloadResult;
+    assert.equal(result.fallbackFromChinese, true);
+    assert.deepEqual(result.availableLanguages, ["ja", "ko"]);
+    const rendered = download.output.render({}, result)[0].text;
+    assert.match(rendered, /没有中文字幕.*已降级下载 ja（日本語，human）/);
+    assert.match(rendered, /可用语言：ja、ko/);
+    assert.match(rendered, /润色时会自动翻译为简体中文/);
+    const saved = parseTranscriptMarkdown(await readFile(path.join(cwd, result.transcriptPath), "utf8"));
+    assert.partialDeepStrictEqual(saved, { language: "ja", languageName: "日本語", trackId: "2", trackKind: "human" });
+    const schema = download.output.schema;
+    assert.partialDeepStrictEqual(schema.properties, {
+      fallbackFromChinese: { type: "boolean" },
+      availableLanguages: { type: "array", items: { type: "string" } },
+      notice: { type: "string" },
+    });
+    assert.ok(schema.required);
+    assert.ok(schema.required.includes("fallbackFromChinese"));
+    assert.ok(schema.required.includes("availableLanguages"));
+    assert.equal(schema.required.includes("notice"), false);
+
+    const args = { transcriptPath: result.transcriptPath };
+    const polished = await polish.execute(args, exec()) as PolishResult;
+    assert.partialDeepStrictEqual(polished, { translated: true, sourceLanguage: "ja", usageStatus: "complete" });
+    const summary = polish.output.render(args, polished)[0].text;
+    assert.match(summary, /日本語（ja）.*自动翻译.*简体中文/);
+    assert.match(summary, /用量：输入 30，输出 15/);
+    assert.doesNotMatch(summary, /これは元の字幕です|这是原始字幕。/);
+    const { properties, required } = polish.output.schema;
+    assert.partialDeepStrictEqual(properties, {
+      translated: { type: "boolean" }, sourceLanguage: { type: "string" }, notice: { type: "string" },
+    });
+    assert.ok(required);
+    assert.ok(required.includes("translated"));
+    assert.ok(required.includes("sourceLanguage"));
+    assert.ok(!required.includes("notice"));
+  });
+});
+
+test("dsh 跨语正文回显触发单次格式修复，二次失败投影安全诊断并保留用量", async () => {
+  for (const { language, languageName, source, translated } of [
+    { language: "en", languageName: "English", source: "Read every value in the chart before comparing the measurements and explaining what the difference means.", translated: "比较测量值并解释差异之前，先读取图表里的所有数值。" },
+    { language: "ja", languageName: "日本語", source: "測定結果を比較するときは、まず実験条件を確認してから、記録した数値の変化が何を表しているのかを丁寧に説明していきます。", translated: "比较测量结果时，先确认实验条件，再仔细说明记录的数值变化代表什么。" },
+  ]) {
+    for (const repaired of [true, false]) {
+      await withDir(async (cwd) => {
+        const original = renderTranscriptMarkdown({
+          schemaVersion: 1, kind: "bilibili-subtitle", bvid: "BV1test", videoTitle: "示例", page: 1, pageCount: 1, pageTitle: "正片",
+          sourceUrl: "https://www.bilibili.com/video/BV1test/", language, languageName, trackKind: "human", trackId: "1",
+          segments: [{ id: 1, startSeconds: 12, text: source }],
+        });
+        await writeFile(path.join(cwd, "transcript.md"), original);
+        const outline = JSON.stringify({ title: "测量结果", sections: [{ kind: "intro", startSegmentId: 1 }] });
+        const echo = JSON.stringify({ sections: [{ id: "section-1", text: source }] });
+        const prose = JSON.stringify({ sections: [{ id: "section-1", text: translated }] });
+        const host = fakeHost({ cwd, streams: [text(outline), text(echo), text(repaired ? prose : echo)] });
+        const [, polish] = createTools({ ctx: host.ctx, config: () => ({}) });
+        const args = { transcriptPath: "transcript.md" };
+        const expectedUsage = { input: 30, output: 15, cacheRead: 6, cacheWrite: 0, totalTokens: 51 };
+        if (repaired) {
+          const result = await polish.execute(args, exec()) as PolishResult;
+          assert.partialDeepStrictEqual(result, { translated: true, outputPath: "transcript.polished.md", usageStatus: "complete" });
+          assert.deepEqual(result.usage, expectedUsage);
+          assert.match(polish.output.render(args, result)[0].text, /用量：输入 30，输出 15/);
+          assert.equal(host.writes.length, 1);
+          const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+          assert.ok(article.includes(translated));
+          assert.ok(!article.includes(source));
+        } else {
+          await assert.rejects(polish.execute(args, exec()), (error: unknown) => {
+            assert.ok(error instanceof SubtitleError);
+            assert.equal(error.code, "INVALID_MODEL_OUTPUT");
+            assert.deepEqual(error.details, { diagnostic: { stage: "body", attempt: 2, operation: "validate", reason: "invalid_output" } });
+            assert.match(error.message, /阶段=body，尝试=2，操作=validate，原因=invalid_output/);
+            assert.deepEqual(error.usage, expectedUsage);
+            assert.equal(error.usageStatus, "complete");
+            assert.match(error.message, /截至失败已报告用量：输入 30，输出 15/);
+            assert.ok(!(error.message + JSON.stringify(error)).includes(source));
+            return true;
+          });
+          assert.equal(host.writes.length, 0);
+          assert.deepEqual(await readdir(cwd), ["transcript.md"]);
+        }
+        assert.equal(host.calls.length, 3);
+        assert.equal(host.prepares.length, 3);
+        assert.match(JSON.stringify(host.calls[2]!.options.messages), /完整翻译为简体中文/);
+        assert.equal(await readFile(path.join(cwd, "transcript.md"), "utf8"), original);
+      });
+    }
+  }
 });
 
 test("参数校验拒绝未知字段和非法分P", async () => {
@@ -451,6 +556,22 @@ test("需要登录时仅提示插件设置页扫码登录，错误信息不含 C
       assert.doesNotMatch(error.message, /secret-session|bilibili-login|bilibili-logout/);
       return true;
     });
+  });
+});
+
+test("播放器无可用轨道时区分无字幕和未登录", async () => {
+  await withDir(async (cwd) => {
+    const host = fakeHost({ cwd });
+    for (const needLogin of [false, true]) {
+      const [download] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
+        if (url.includes("/view?")) return json(view);
+        assert.match(url, /\/wbi\/v2/);
+        return json({ code: 0, data: { need_login_subtitle: needLogin, subtitle: { subtitles: [] } } });
+      } });
+      await assert.rejects(download.execute({ source: "BV1test" }, exec()),
+        needLogin ? /^SubtitleError: AUTH_REQUIRED: .*扫码登录/ : /^SubtitleError: NO_SUBTITLE:/);
+    }
+    assert.equal(host.writes.length, 0);
   });
 });
 
