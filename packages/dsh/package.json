@@ -1,6 +1,6 @@
 {
   "name": "@fukangz/dsh-bilibili-subtitles",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "搜索 B 站视频、浏览自建收藏夹、下载已有字幕并按需润色为带原片跳转链接的 Markdown 全文，外语自动译为简体中文的 DeepSeek Harness 插件",
   "license": "MIT",
   "repository": {
@@ -47,7 +47,7 @@
     }
   },
   "dependencies": {
-    "@fukangz/core-bilibili-subtitles": "^0.1.4"
+    "@fukangz/core-bilibili-subtitles": "^0.2.0"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "~3.19.0"
