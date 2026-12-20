@@ -1,165 +1,188 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="580" viewBox="0 0 1200 580" role="img" aria-labelledby="compare-title compare-desc">
-  <title id="compare-title">原始字幕 transcript.md 与精校文章 transcript.polished.md 结构对比</title>
-  <desc id="compare-desc">左侧展示 B 站导出的原始字幕结构：YAML 视频元数据头加逐行时间戳碎句，无章节层级且包含口头禅与语音识别同音错字；右侧展示精校后的 Markdown 文章结构：继承元数据头，自动切分导语与二、三级章节标题，合拢碎句、修正术语，并在每个章节标题旁附带跳回原视频的时间链接。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" role="img" aria-labelledby="compare-title compare-desc">
+  <title id="compare-title">原始字幕 transcript.md 与精校文章 transcript.polished.md 连续片段对照（BV1example 01:42–02:29）</title>
+  <desc id="compare-desc">逐字节选合成示例视频 BV1example「AI 辅助读书」01:42–02:29 连续 7 条字幕：左侧展示 B 站导出的原始字幕 transcript.md，包含 YAML 元数据头与逐行时间戳碎句、口水词及 3 处语音同音错字；右侧展示同一片段经润色后的 transcript.polished.md，逐字忠实保留原意，继承元数据并附加模型信息，切分多级章节标题、修正全部 3 处术语错字并挂上原片跳转链接。</desc>
 
   <!-- Outer Canvas Background -->
-  <rect x="2" y="2" width="1196" height="576" rx="24" fill="#FFFDFB" stroke="#E7DFD7" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="736" rx="24" fill="#FFFDFB" stroke="#E7DFD7" stroke-width="2"/>
 
   <!-- Left Card: Raw Transcript (transcript.md) -->
-  <g id="raw-transcript-panel" transform="translate(36, 32)">
-    <rect x="0" y="0" width="516" height="516" rx="18" fill="#F7F6F4" stroke="#DED8D0" stroke-width="1.5"/>
+  <g id="raw-transcript-panel" transform="translate(24, 24)">
+    <rect x="0" y="0" width="528" height="692" rx="18" fill="#F7F6F4" stroke="#DED8D0" stroke-width="1.5"/>
 
     <!-- Header Bar -->
     <circle cx="24" cy="28" r="5.5" fill="#A1A1AA"/>
     <text x="40" y="34" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="700" fill="#27272A">transcript.md</text>
-    <rect x="348" y="13" width="148" height="30" rx="15" fill="#EAE6E1"/>
-    <text x="422" y="34" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#57534E">原始字幕 · 零开销</text>
-    <line x1="20" y1="56" x2="496" y2="56" stroke="#E4DFD7" stroke-width="1.5"/>
+    <rect x="358" y="13" width="154" height="30" rx="15" fill="#EAE6E1"/>
+    <text x="435" y="34" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#57534E">原始字幕 · 零开销</text>
+    <line x1="16" y1="56" x2="512" y2="56" stroke="#E4DFD7" stroke-width="1.5"/>
 
     <!-- YAML Metadata Block -->
-    <rect x="20" y="72" width="476" height="86" rx="12" fill="#EFECE7" stroke="#DFD9D0" stroke-width="1"/>
-    <text x="36" y="99" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#44403C">YAML 元数据头</text>
-    <text x="174" y="99" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#78716C">视频标题 · UP 主 · 播放/点赞快照</text>
-    <text x="36" y="127" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#6B6661">bvid: BV1example   trackKind: ai</text>
-    <text x="36" y="148" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#6B6661">videoTitle: 为什么显卡算力没跑满...？</text>
+    <rect x="16" y="68" width="496" height="80" rx="12" fill="#EFECE7" stroke="#DFD9D0" stroke-width="1"/>
+    <text x="30" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#44403C">YAML 元数据头</text>
+    <text x="164" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" fill="#78716C">视频标题 · UP 主 · 播放/点赞快照</text>
+    <text x="30" y="118" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#57534E">bvid: BV1example</text>
+    <text x="220" y="118" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#57534E">trackKind: ai</text>
+    <text x="30" y="139" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#57534E">videoTitle: 别再只让 AI 总结整本书了！...</text>
 
     <!-- Section Label -->
-    <text x="22" y="190" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#78716C">逐行时间戳流水账（无章节、碎句、同音错字）：</text>
+    <text x="18" y="174" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#78716C">节选 01:42–02:29（连续 7 条原始字幕，完整 17 条见示例文档）</text>
 
     <!-- Timestamp Stream Box -->
-    <rect x="20" y="204" width="476" height="248" rx="12" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.2"/>
+    <rect x="16" y="188" width="496" height="446" rx="12" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.2"/>
 
-    <!-- Line 1 -->
-    <text x="34" y="238" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">00:00</text>
-    <rect x="98" y="218" width="90" height="26" rx="6" fill="#FEF3C7"/>
-    <text x="143" y="237" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="600" fill="#B45309">哈喽呃今天</text>
-    <text x="194" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">聊个评论区常问的问题</text>
+    <!-- Line 1: 01:42 -->
+    <text x="26" y="224" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">01:42</text>
+    <text x="80" y="224" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">那具体实操怎么落地呢？我平时主要用两个配合起来</text>
+    <text x="80" y="248" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">特别顺手的方法，大家看屏幕上标黄的这两段提示词。</text>
 
-    <!-- Line 2 -->
-    <text x="34" y="274" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">00:10</text>
-    <text x="98" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">显卡利用率才三十多，速度却卡得不行</text>
+    <!-- Line 2: 01:48 -->
+    <text x="26" y="285" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">01:48</text>
+    <text x="80" y="285" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">第一个是</text>
+    <rect x="150" y="267" width="76" height="24" rx="5" fill="#FEE2E2"/>
+    <text x="188" y="285" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#DC2626">苏格拉低</text>
+    <text x="230" y="285" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">式追问，</text>
+    <rect x="298" y="267" width="43" height="24" rx="5" fill="#FEF3C7"/>
+    <text x="319.5" y="285" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="600" fill="#B45309">就是</text>
+    <text x="345" y="285" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">别让 AI 扮演老师</text>
+    <text x="80" y="309" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">直接讲答案，而是让它根据章节内容反过来考你。</text>
 
-    <!-- Line 3 -->
-    <text x="34" y="310" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">00:35</text>
-    <text x="98" y="310" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">看右边架构图，核心概念叫</text>
-    <rect x="318" y="290" width="86" height="26" rx="6" fill="#FEE2E2"/>
-    <text x="361" y="309" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#DC2626">算术墙度</text>
+    <!-- Line 3: 01:56 -->
+    <text x="26" y="346" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">01:56</text>
+    <text x="80" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">比如读完一节后让它连追三个关键问题，只要你答得</text>
+    <text x="80" y="370" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">含糊，它就顺着追问边界条件，</text>
 
-    <!-- Line 4 -->
-    <text x="34" y="346" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">00:49</text>
-    <text x="98" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">每次生成</text>
-    <rect x="174" y="326" width="48" height="26" rx="6" fill="#FEE2E2"/>
-    <text x="198" y="345" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#DC2626">托肯</text>
-    <text x="228" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">，瓶颈在</text>
-    <rect x="304" y="326" width="86" height="26" rx="6" fill="#FEE2E2"/>
-    <text x="347" y="345" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#DC2626">显存带款</text>
+    <!-- Line 4: 02:04 -->
+    <text x="26" y="407" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">02:04</text>
+    <text x="80" y="407" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">这样逼着你把书里的观点重新组织一遍，理解深度比</text>
+    <text x="80" y="431" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">光划线高太多了。</text>
 
-    <!-- Line 5 -->
-    <text x="34" y="382" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">01:48</text>
-    <text x="98" y="382" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">第一个方向是权重量化，给权重瘦身</text>
+    <!-- Line 5: 02:15 -->
+    <text x="26" y="468" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">02:15</text>
+    <text x="80" y="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">第二个就是结合</text>
+    <rect x="200" y="450" width="93" height="24" rx="5" fill="#FEE2E2"/>
+    <text x="246.5" y="468" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#DC2626">飞曼学习法</text>
+    <text x="297" y="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">做卡片沉淀，</text>
+    <rect x="398" y="450" width="43" height="24" rx="5" fill="#FEF3C7"/>
+    <text x="419.5" y="468" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="600" fill="#B45309">对吧</text>
+    <text x="443" y="468" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">，</text>
+    <text x="80" y="492" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">每章聊透之后，</text>
 
-    <!-- Line 6 -->
-    <text x="34" y="418" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#9CA3AF">02:15</text>
-    <text x="98" y="418" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">第二个是连续批处理，总</text>
-    <rect x="300" y="398" width="68" height="26" rx="6" fill="#FEE2E2"/>
-    <text x="334" y="417" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#DC2626">吞吐亮</text>
-    <text x="374" y="418" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#52525B">就上来了</text>
+    <!-- Line 6: 02:22 -->
+    <text x="26" y="529" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">02:22</text>
+    <text x="80" y="529" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">自己先用大白话写一段复述，再让 AI 对照原书挑出</text>
+    <text x="80" y="553" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">漏掉的逻辑环节，</text>
+
+    <!-- Line 7: 02:29 -->
+    <text x="26" y="590" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#9CA3AF">02:29</text>
+    <text x="80" y="590" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">最后沉淀成带出处页码的笔记，久而久之就能串起</text>
+    <text x="80" y="614" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">自己的</text>
+    <rect x="134" y="596" width="76" height="24" rx="5" fill="#FEE2E2"/>
+    <text x="172" y="614" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#DC2626">知识突谱</text>
+    <text x="213" y="614" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#52525B">。</text>
 
     <!-- Bottom Pain-point Legend -->
-    <g transform="translate(20, 468)">
-      <rect x="0" y="0" width="142" height="32" rx="16" fill="#EAE6E1"/>
-      <text x="71" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="600" fill="#57534E">无章节骨架</text>
+    <g transform="translate(16, 646)">
+      <rect x="0" y="0" width="132" height="32" rx="16" fill="#EAE6E1"/>
+      <text x="66" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="600" fill="#57534E">无章节骨架</text>
 
-      <rect x="154" y="0" width="152" height="32" rx="16" fill="#FEF3C7"/>
-      <text x="230" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="600" fill="#B45309">断句碎 / 口水词</text>
+      <rect x="144" y="0" width="184" height="32" rx="16" fill="#FEF3C7"/>
+      <text x="236" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="600" fill="#B45309">口水词 / 按时间切碎</text>
 
-      <rect x="318" y="0" width="158" height="32" rx="16" fill="#FEE2E2"/>
-      <text x="397" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#DC2626">语音同音错字</text>
+      <rect x="340" y="0" width="156" height="32" rx="16" fill="#FEE2E2"/>
+      <text x="418" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700" fill="#DC2626">语音同音错字</text>
     </g>
   </g>
 
   <!-- Center Bridge: On-Demand Polish -->
-  <g id="center-bridge" transform="translate(560, 224)">
-    <line x1="0" y1="66" x2="80" y2="66" stroke="#FB7299" stroke-width="3" stroke-dasharray="5 4"/>
-    <circle cx="40" cy="66" r="34" fill="#FB7299"/>
-    <path d="M27 66 H51 M43 57 L53 66 L43 75" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="40" y="122" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#D94873">按需精校</text>
+  <g id="center-bridge" transform="translate(552, 286)">
+    <line x1="0" y1="68" x2="96" y2="68" stroke="#FB7299" stroke-width="3" stroke-dasharray="5 4"/>
+    <circle cx="48" cy="68" r="32" fill="#FB7299"/>
+    <path d="M36 68 H58 M50 59 L60 68 L50 77" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="48" y="124" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#D94873">按需精校</text>
+    <text x="48" y="148" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="600" fill="#9D174D">中文精校</text>
+    <line x1="26" y1="156" x2="70" y2="156" stroke="#F9A8D4" stroke-width="1.2" stroke-linecap="round"/>
+    <text x="48" y="174" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="600" fill="#9D174D">外语中译</text>
   </g>
 
   <!-- Right Card: Polished Article (transcript.polished.md) -->
-  <g id="polished-article-panel" transform="translate(648, 32)">
-    <rect x="0" y="0" width="516" height="516" rx="18" fill="#FFFFFF" stroke="#FB7299" stroke-width="2"/>
+  <g id="polished-article-panel" transform="translate(648, 24)">
+    <rect x="0" y="0" width="528" height="692" rx="18" fill="#FFFFFF" stroke="#FB7299" stroke-width="2"/>
 
     <!-- Header Bar -->
     <circle cx="24" cy="28" r="5.5" fill="#FB7299"/>
     <text x="40" y="34" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="700" fill="#18181B">transcript.polished.md</text>
-    <rect x="360" y="13" width="136" height="30" rx="15" fill="#FFF0F5"/>
-    <text x="428" y="34" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#D94873">精校全文</text>
-    <line x1="20" y1="56" x2="496" y2="56" stroke="#F5E9EE" stroke-width="1.5"/>
+    <rect x="382" y="13" width="130" height="30" rx="15" fill="#FFF0F5"/>
+    <text x="447" y="34" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#D94873">精校全文</text>
+    <line x1="16" y1="56" x2="512" y2="56" stroke="#F5E9EE" stroke-width="1.5"/>
 
     <!-- YAML Metadata Block -->
-    <rect x="20" y="72" width="476" height="72" rx="12" fill="#FFF7FA" stroke="#FAD1DF" stroke-width="1"/>
-    <text x="36" y="99" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#9D174D">YAML 元数据头</text>
-    <text x="174" y="99" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" fill="#BE185D">继承原视频统计快照 + 润色模型信息</text>
-    <text x="36" y="127" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#831843">title: ...受限于显存带宽   model: opus-5-5</text>
+    <rect x="16" y="68" width="496" height="80" rx="12" fill="#FFF7FA" stroke="#FAD1DF" stroke-width="1"/>
+    <text x="30" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#9D174D">YAML 元数据头</text>
+    <text x="164" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" fill="#BE185D">继承原视频快照 + 润色模型信息</text>
+    <text x="30" y="118" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#831843">title: 别再只让 AI 总结整本书：...</text>
+    <text x="30" y="139" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#831843">model: anthropic/claude-sonnet-4</text>
+
+    <!-- Section Label -->
+    <text x="18" y="174" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="700" fill="#BE185D">对应片段精校结果（忠实保留原意，完整版见示例文档）</text>
 
     <!-- Structured Article Body Box -->
-    <rect x="20" y="158" width="476" height="294" rx="12" fill="#FFFDFB" stroke="#F2E7EC" stroke-width="1.2"/>
+    <rect x="16" y="188" width="496" height="446" rx="12" fill="#FFFDFB" stroke="#F2E7EC" stroke-width="1.2"/>
 
-    <!-- H1 + Lead -->
-    <text x="34" y="190" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="20" font-weight="800" fill="#18181B"># 为什么算力未跑满，推理却受限于显存带宽</text>
-    <text x="34" y="218" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#52525B">大家好，今天聊个常问问题：显卡利用率才 30% 多却很卡？</text>
+    <!-- H2 Section + Jump Link -->
+    <text x="30" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17.5" font-weight="800" fill="#18181B">## 两个配合顺手的实操方法</text>
+    <rect x="414" y="200" width="82" height="26" rx="13" fill="#E6F7FD" stroke="#7DD3FC" stroke-width="1.2"/>
+    <text x="455" y="218" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#0284C7">▶ 1:42</text>
 
-    <line x1="34" y1="234" x2="480" y2="234" stroke="#F4F4F5" stroke-width="1"/>
+    <text x="30" y="249" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">那具体实操怎么落地呢？我平时主要用两个配合起来</text>
+    <text x="30" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">特别顺手的方法，大家看屏幕上标黄的这两段提示词。</text>
 
-    <!-- H2 Section 1 + Jump Link -->
-    <text x="34" y="264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="800" fill="#18181B">## 真正瓶颈：算术强度与显存带宽</text>
-    <rect x="340" y="244" width="84" height="27" rx="13.5" fill="#E6F7FD" stroke="#7DD3FC" stroke-width="1.2"/>
-    <text x="382" y="263" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#0284C7">▶ 0:35</text>
+    <line x1="30" y1="292" x2="496" y2="292" stroke="#F4ECE8" stroke-width="1"/>
 
-    <text x="34" y="295" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">看右边架构图，核心概念叫</text>
-    <rect x="254" y="275" width="84" height="26" rx="6" fill="#DCFCE7"/>
-    <text x="296" y="294" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#15803D">算术强度</text>
-    <text x="342" y="295" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">。每次生成</text>
+    <!-- Pink Hierarchy Bar Connecting H3 Sub-sections -->
+    <line x1="36" y1="307" x2="36" y2="611" stroke="#F9A8D4" stroke-width="3" stroke-linecap="round"/>
 
-    <rect x="34" y="305" width="64" height="26" rx="6" fill="#DCFCE7"/>
-    <text x="66" y="324" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#15803D">Token</text>
-    <text x="104" y="325" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">时，瓶颈在于</text>
-    <rect x="216" y="305" width="84" height="26" rx="6" fill="#DCFCE7"/>
-    <text x="258" y="324" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#15803D">显存带宽</text>
-    <text x="304" y="325" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="#3F3F46">（保留原话细节）。</text>
+    <!-- H3 #1: 苏格拉底式追问 -->
+    <text x="50" y="324" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#18181B">### 方法一：苏格拉底式追问</text>
+    <rect x="414" y="305" width="82" height="25" rx="12.5" fill="#E6F7FD" stroke="#BAE6FD" stroke-width="1"/>
+    <text x="455" y="322" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#0284C7">▶ 1:48</text>
 
-    <line x1="34" y1="342" x2="480" y2="342" stroke="#F4F4F5" stroke-width="1"/>
+    <text x="50" y="353" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">第一个是</text>
+    <rect x="120" y="335" width="76" height="24" rx="5" fill="#DCFCE7"/>
+    <text x="158" y="353" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#15803D">苏格拉底</text>
+    <text x="200" y="353" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">式追问。别让 AI 扮演老师直接</text>
+    <text x="50" y="378" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">讲答案，而是让它根据章节内容反过来考你。比如读完</text>
+    <text x="50" y="403" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">一节后让它连追三个关键问题，只要你答得含糊，它就</text>
+    <text x="50" y="428" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">顺着追问边界条件。这样逼着你把书里的观点重新组织</text>
+    <text x="50" y="453" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">一遍，理解深度比光划线高太多了。</text>
 
-    <!-- H2 + Nested H3 Hierarchy -->
-    <text x="34" y="370" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="800" fill="#18181B">## 工程上的两个缓解方向</text>
-    <rect x="262" y="350" width="84" height="27" rx="13.5" fill="#E6F7FD" stroke="#7DD3FC" stroke-width="1.2"/>
-    <text x="304" y="369" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#0284C7">▶ 1:42</text>
+    <line x1="50" y1="473" x2="496" y2="473" stroke="#F4ECE8" stroke-width="1"/>
 
-    <!-- Indented H3 Sub-sections -->
-    <line x1="42" y1="384" x2="42" y2="438" stroke="#F9A8D4" stroke-width="3" stroke-linecap="round"/>
+    <!-- H3 #2: 结合费曼学习法做卡片沉淀 -->
+    <text x="50" y="503" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#18181B">### 方法二：结合费曼学习法做卡片沉淀</text>
+    <rect x="414" y="484" width="82" height="25" rx="12.5" fill="#E6F7FD" stroke="#BAE6FD" stroke-width="1"/>
+    <text x="455" y="501" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#0284C7">▶ 2:15</text>
 
-    <text x="56" y="404" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#27272A">### 方向一：权重量化（给权重瘦身）</text>
-    <rect x="400" y="385" width="82" height="25" rx="12.5" fill="#E6F7FD"/>
-    <text x="441" y="403" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#0284C7">▶ 1:48</text>
-
-    <text x="56" y="436" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#27272A">### 方向二：连续批处理（提升</text>
-    <rect x="314" y="417" width="64" height="25" rx="6" fill="#DCFCE7"/>
-    <text x="346" y="435" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#15803D">吞吐量</text>
-    <text x="380" y="436" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#27272A">）</text>
-    <rect x="400" y="417" width="82" height="25" rx="12.5" fill="#E6F7FD"/>
-    <text x="441" y="435" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#0284C7">▶ 2:15</text>
+    <text x="50" y="532" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">第二个就是结合</text>
+    <rect x="170" y="514" width="93" height="24" rx="5" fill="#DCFCE7"/>
+    <text x="216.5" y="532" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#15803D">费曼学习法</text>
+    <text x="267" y="532" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">做卡片沉淀。每章聊透</text>
+    <text x="50" y="557" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">之后，自己先用大白话写一段复述，再让 AI 对照原书</text>
+    <text x="50" y="582" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">挑出漏掉的逻辑环节，最后沉淀成带出处页码的笔记，</text>
+    <text x="50" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">久而久之就能串起自己的</text>
+    <rect x="236" y="589" width="76" height="24" rx="5" fill="#DCFCE7"/>
+    <text x="274" y="607" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" font-weight="700" fill="#15803D">知识图谱</text>
+    <text x="315" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16.5" fill="#3F3F46">。</text>
 
     <!-- Bottom Benefit Legend -->
-    <g transform="translate(20, 468)">
-      <rect x="0" y="0" width="144" height="32" rx="16" fill="#FFF0F5"/>
-      <text x="72" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#D94873">多级章节骨架</text>
+    <g transform="translate(16, 646)">
+      <rect x="0" y="0" width="136" height="32" rx="16" fill="#FFF0F5"/>
+      <text x="68" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700" fill="#D94873">多级章节骨架</text>
 
-      <rect x="156" y="0" width="154" height="32" rx="16" fill="#DCFCE7"/>
-      <text x="233" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#15803D">顺句并还原术语</text>
+      <rect x="148" y="0" width="184" height="32" rx="16" fill="#DCFCE7"/>
+      <text x="240" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700" fill="#15803D">忠实顺句 · 还原术语</text>
 
-      <rect x="322" y="0" width="154" height="32" rx="16" fill="#E6F7FD"/>
-      <text x="399" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="700" fill="#0284C7">▶ 章节跳回原片</text>
+      <rect x="344" y="0" width="152" height="32" rx="16" fill="#E6F7FD"/>
+      <text x="420" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif" font-size="15.5" font-weight="700" fill="#0284C7">▶ 章节跳回原片</text>
     </g>
   </g>
 </svg>

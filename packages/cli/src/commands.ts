@@ -19,7 +19,7 @@ export interface CliRuntime {
   fetch: FetchLike;
   signal?: AbortSignal;
 }
-const HELP = `bili-subs - 下载已有 B 站字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs search <关键词> [--page N] [--order ORDER]\n  bili-subs favorites list\n  bili-subs favorites videos <完整收藏夹ID> [--page N]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\ndownload 按中文、英文、其他外语依次自动选轨，并提示轨道降级。\nsearch 和 favorites 需要先运行 bili-subs login；搜索排序为 totalrank/click/pubdate/dm/stow。\npolish 按原始字幕语言自动分流，外语字幕会自动翻译为简体中文。\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 或 dsh 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
+const HELP = `bili-subs - 搜索 B 站视频、浏览自建收藏夹、下载已有字幕并按需润色\n\n用法：\n  bili-subs config\n  bili-subs config show\n  bili-subs config test\n  bili-subs login\n  bili-subs download <BV或链接> [--page N] [--out DIR]\n  bili-subs search <关键词> [--page N] [--order ORDER]\n  bili-subs favorites list\n  bili-subs favorites videos <完整收藏夹ID> [--page N]\n  bili-subs polish <原始字幕.md> [--out FILE]\n\ndownload 按中文、英文、其他外语依次自动选轨，并提示轨道降级。\nsearch 和 favorites 需要先运行 bili-subs login；搜索排序为 totalrank/click/pubdate/dm/stow。\npolish 按原始字幕语言自动分流，外语字幕会自动翻译为简体中文。\nCLI 只读用户级配置；配置与 Cookie 不与 Pi 或 dsh 共用。\nconfig test 和 polish 会产生模型用量及可能的费用。\n`;
 
 type CliValues = { page?: string; out?: string; order?: string };
 

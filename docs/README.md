@@ -6,7 +6,7 @@
 
 | 目标 | 入口 |
 | --- | --- |
-| 看原始字幕、润色文章和视频链接的效果 | [主 README](../README.md#你能拿到什么从碎台词到可读文章) |
+| 看原始字幕、润色文章和视频链接的效果 | [主 README](../README.md#你能拿到什么从碎台词到可读文章) · [原始字幕示例](examples/transcript.md) · [润色文章示例](examples/transcript.polished.md) |
 | 在终端或通用 Coding Agent 中使用 | [CLI 与通用 Skill](../packages/cli/README.md) |
 | 在 Pi 中使用 | [Pi 扩展](../packages/pi/README.md) |
 | 在 DeepSeek Harness 中使用 | [dsh 插件](../packages/dsh/README.md) |

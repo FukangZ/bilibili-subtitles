@@ -1,7 +1,7 @@
 {
   "name": "@fukangz/cli-bilibili-subtitles",
   "version": "0.1.4",
-  "description": "下载 B 站字幕并按需润色为带原片跳转链接的 Markdown 全文，外语自动译为简体中文的 CLI 与 Agent Skill",
+  "description": "搜索 B 站视频、浏览自建收藏夹、下载已有字幕并按需润色为带原片跳转链接的 Markdown 全文，外语自动译为简体中文的 CLI 与 Agent Skill",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/FukangZ/bilibili-subtitles/issues"
   },
-  "keywords": ["cli", "agent-skill", "bilibili", "subtitles", "transcript", "markdown", "llm"],
+  "keywords": ["cli", "agent-skill", "bilibili", "video-search", "favorites", "subtitles", "transcript", "markdown", "llm"],
   "type": "module",
   "bin": { "bili-subs": "./dist/main.js" },
   "files": ["dist/", "skills/", "README.md"],
