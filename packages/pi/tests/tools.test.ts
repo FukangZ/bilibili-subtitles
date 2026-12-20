@@ -295,10 +295,21 @@ test("Pi 收藏夹工具只接受完整收藏夹 ID 与页码，并使用现有�
     assert.match(rendered, /收藏夹完整 ID：10001/);
     assert.match(rendered, /字幕下载尝试：可/);
     assert.match(rendered, /没有 BV 号[\s\S]*字幕下载尝试：不可/);
-    assert.equal(urls.length, 3);
-    assert.deepEqual(cookies, ["SESSDATA=favorite-session", "SESSDATA=favorite-session", "SESSDATA=favorite-session"]);
+    const resourceCallsBeforeForeignFolder = urls.filter((url) => new URL(url).pathname === "/x/v3/fav/resource/list").length;
+    await assert.rejects(
+      () => listVideos.execute("favorite-foreign", { folderId: 99999 }, undefined, undefined, { cwd: agentDir } as Parameters<typeof listVideos.execute>[4]),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /INVALID_INPUT/);
+        assert.match(error.message, /当前账号自建收藏夹目录/);
+        return true;
+      },
+    );
+    assert.equal(urls.filter((url) => new URL(url).pathname === "/x/v3/fav/resource/list").length, resourceCallsBeforeForeignFolder);
+    assert.equal(urls.length, 7);
+    assert.ok(cookies.every((cookie) => cookie === "SESSDATA=favorite-session"));
     assert.equal(new URL(urls[1]!).searchParams.get("up_mid"), "12345");
-    assert.equal(new URL(urls[2]!).searchParams.get("media_id"), "10001");
+    assert.equal(new URL(urls[4]!).searchParams.get("media_id"), "10001");
     assert.doesNotMatch(JSON.stringify([folderResult, videoResult]), /favorite-session/);
   } finally {
     await rm(agentDir, { recursive: true, force: true });

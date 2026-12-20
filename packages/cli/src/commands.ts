@@ -154,6 +154,8 @@ async function runFavorites(subcommand: string | undefined, folderIdText: string
     if (!folderIdText) invalid("缺少完整收藏夹 ID");
     const folderId = positiveInteger(folderIdText, "收藏夹 ID");
     const page = values.page === undefined ? undefined : positiveInteger(values.page, "page");
+    const folders = await listFavoriteFolders({ cookie, fetch: runtime.fetch, signal: runtime.signal });
+    if (!folders.folders.some((folder) => folder.id === folderId)) invalid("收藏夹 ID 必须来自当前账号自建收藏夹目录");
     return listFavoriteFolderResources({ folderId, page, cookie, fetch: runtime.fetch, signal: runtime.signal });
   }
   return invalid("favorites 子命令必须是 list 或 videos");

@@ -406,6 +406,11 @@ test("收藏夹命令复用 CLI 凭据，显示私密状态、分页和缺失 BV
     assert.match(output, /无 BV 号的记录/);
     assert.match(output, /eligibleForSubtitleDownload: false|无法尝试字幕下载/);
     assert.ok(calls.every(({ cookie }) => cookie === "SESSDATA=favorites-session-secret"));
+    const resourceCallsBeforeForeignFolder = calls.filter(({ url }) => url.pathname === "/x/v3/fav/resource/list").length;
+    const foreignFolder = streams();
+    assert.equal(await runCli(["favorites", "videos", "99999"], { ...foreignFolder, cwd, configFile, fetch }), 2);
+    assert.match(foreignFolder.output().err, /当前账号自建收藏夹目录/);
+    assert.equal(calls.filter(({ url }) => url.pathname === "/x/v3/fav/resource/list").length, resourceCallsBeforeForeignFolder);
     assert.doesNotMatch(folders.output().out + output, /favorites-session-secret/);
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });

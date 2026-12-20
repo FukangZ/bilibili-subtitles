@@ -163,6 +163,14 @@ const favoriteVideosTool = defineTool({
     try {
       const { cookie } = await loadRuntimeConfig(true);
       configSecrets = secretValues(cookie);
+      const folders = await listFavoriteFolders({
+        cookie,
+        fetch: runtime.fetch ?? globalThis.fetch,
+        signal,
+      });
+      if (!folders.folders.some((folder) => folder.id === params.folderId)) {
+        throw new SubtitleError("INVALID_INPUT", "收藏夹 ID 必须来自当前账号自建收藏夹目录");
+      }
       const result = await listFavoriteFolderResources({
         folderId: params.folderId,
         page: params.page,
