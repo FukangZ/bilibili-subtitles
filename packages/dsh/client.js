@@ -1,7 +1,7 @@
 // dsh Web 客户端插件：扫码登录卡片、账号状态与配置表单。
 // 手写 ESM 外的 ModuleLoader 模块，不经过打包器；只使用宿主提供的 React。
 window.__ModuleLoader__.load({
-  id: '@fukangz/dsh-bilibili-subtitles/client',
+  id: '@fukangz/dsh-bilibili-subtitles',
   factory(require) {
     const React = require('react');
     const h = React.createElement;

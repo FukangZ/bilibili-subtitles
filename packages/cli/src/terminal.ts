@@ -17,13 +17,13 @@ export function question(io: TerminalIO, label: string, options: { hidden?: bool
   return new Promise((resolve, reject) => {
     let text = "";
     const wasRaw = io.stdin.isRaw ?? false;
-    const wasPaused = io.stdin.isPaused();
+    const wasFlowing = io.stdin.readableFlowing === true;
     const cleanup = () => {
       io.stdin.off("keypress", onKey);
       io.stdin.off("end", onEnd);
       options.signal?.removeEventListener("abort", onAbort);
       io.stdin.setRawMode?.(wasRaw);
-      if (wasPaused) io.stdin.pause();
+      if (!wasFlowing) io.stdin.pause();
     };
     const onAbort = () => { cleanup(); io.stderr.write("\n"); reject(new SubtitleError("CANCELLED", "任务已取消")); };
     const onEnd = () => { cleanup(); reject(new SubtitleError("INVALID_INPUT", "终端输入已关闭")); };

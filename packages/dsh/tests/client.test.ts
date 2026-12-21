@@ -35,7 +35,7 @@ test("Web 客户端无需命令服务，配置页可打开和取消扫码登录"
     },
   });
   assert.ok(registration);
-  assert.equal(registration.id.replace(/\/client$/, ""), "@fukangz/dsh-bilibili-subtitles");
+  assert.equal(registration.id, "@fukangz/dsh-bilibili-subtitles");
   let loginState = { state: "starting" };
   const plugin = registration.factory((id) => {
     assert.equal(id, "react");

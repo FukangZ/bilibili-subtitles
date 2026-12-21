@@ -1,6 +1,6 @@
 {
   "name": "@fukangz/pi-bilibili-subtitles",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "搜索 B 站视频、浏览自建收藏夹、下载已有字幕并按需润色为带原片跳转链接的 Markdown 全文，外语自动译为简体中文的 Pi 扩展",
   "license": "MIT",
   "repository": {
@@ -50,9 +50,9 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5"
+    "@types/node": "^22.20.8"
   },
   "dependencies": {
-    "@fukangz/core-bilibili-subtitles": "^0.2.0"
+    "@fukangz/core-bilibili-subtitles": "^0.2.1"
   }
 }

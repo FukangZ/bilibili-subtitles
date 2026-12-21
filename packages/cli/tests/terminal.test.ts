@@ -8,12 +8,12 @@ function terminal() {
   const stderr = Object.assign(new PassThrough(), { isTTY: true });
   let text = "";
   stderr.on("data", (value) => { text += value; });
-  stdin.pause();
   return { stdin, stderr, text: () => text };
 }
 
-test("隐藏输入支持退格，不回显 API key，恢复终端模式与暂停状态", async () => {
+test("隐藏输入支持退格，不回显 API key，结束后暂停原本未开始读取的输入", async () => {
   const io = terminal();
+  assert.equal(io.stdin.readableFlowing, null);
   const pending = question(io, "API key：", { hidden: true });
   assert.equal(io.stdin.isRaw, true);
   io.stdin.write("private-valueX\x7f\r");
@@ -25,6 +25,16 @@ test("隐藏输入支持退格，不回显 API key，恢复终端模式与暂停
   io.stdin.write("demo\r");
   assert.equal(await next, "demo");
   assert.match(io.text(), /demo/);
+  assert.equal(io.stdin.isPaused(), true);
+});
+
+test("提问不会暂停调用方原本就在读取的输入", async () => {
+  const io = terminal();
+  io.stdin.resume();
+  const pending = question(io, "模型：");
+  io.stdin.write("demo\r");
+  assert.equal(await pending, "demo");
+  assert.equal(io.stdin.readableFlowing, true);
 });
 
 test("Ctrl+C 与 AbortSignal 都取消输入并清理监听器", async () => {
@@ -36,5 +46,6 @@ test("Ctrl+C 与 AbortSignal 都取消输入并清理监听器", async () => {
     await assert.rejects(() => pending, /CANCELLED/);
     assert.equal(io.stdin.listenerCount("keypress"), 0);
     assert.equal(io.stdin.isRaw, false);
+    assert.equal(io.stdin.isPaused(), true);
   }
 });

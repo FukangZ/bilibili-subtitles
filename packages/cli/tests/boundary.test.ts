@@ -3,11 +3,14 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-test("CLI depends on core, pi-ai, and Node while keeping the Pi Agent host optional", async () => {
+test("CLI depends on core, pi-ai, and Node while keeping the Pi Agent host optional", async (t) => {
+  const api = new API();
+  t.after(() => api[Symbol.dispose]());
   const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   assert.deepEqual(Object.keys(manifest.dependencies).sort(), ["@earendil-works/pi-ai", "@fukangz/core-bilibili-subtitles"]);
   assert.equal(manifest.peerDependencies, undefined);
@@ -25,7 +28,7 @@ test("CLI depends on core, pi-ai, and Node while keeping the Pi Agent host optio
   for (const entry of await readdir(path.join(root, "src"), { withFileTypes: true })) {
     assert.ok(entry.isFile(), `新增目录需要加入扫描: ${entry.name}`);
     const text = await readFile(path.join(root, "src", entry.name), "utf8");
-    const source = ts.createSourceFile(entry.name, text, ts.ScriptTarget.Latest, true);
+    const { sourceFile: source } = api.createSourceFile(path.join(root, "src", entry.name), text);
     const check = (specifier: string) => assert.ok(specifier.startsWith("node:") || specifier === "@fukangz/core-bilibili-subtitles" || specifier === "@earendil-works/pi-ai" || specifier.startsWith("@earendil-works/pi-ai/") || /^\.\/[\w-]+\.js$/.test(specifier), `${entry.name}: 非 CLI 依赖 ${specifier}`);
     const visit = (node: ts.Node) => {
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
@@ -38,7 +41,7 @@ test("CLI depends on core, pi-ai, and Node while keeping the Pi Agent host optio
         assert.ok(ts.isStringLiteral(argument));
         check(argument.text);
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(source);
     assert.doesNotMatch(text, /@earendil-works\/pi-coding-agent/);

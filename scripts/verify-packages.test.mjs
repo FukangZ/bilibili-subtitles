@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packageProcessEnv, validatePackList } from "./verify-packages.mjs";
+import { packageProcessEnv, parseWorkspacePacks, validatePackList } from "./verify-packages.mjs";
 import { isPiHostPackage } from "./package-boundary.mjs";
 
 // 这些是契约夹具，不调用 npm；实际 tgz 安装由 verify:packages 独立执行。
@@ -21,6 +21,15 @@ test("npm子进程仅移除allow_scripts配置，保留原对象和无关字段"
   assert.equal(original.npm_config_allow_scripts, "first");
   assert.equal(original.NPM_CONFIG_ALLOW_SCRIPTS, "second");
   assert.equal(original.Npm_Config_Allow_Scripts, "third");
+});
+
+test("npm 11 与 12 的 workspace 打包报告提供相同的四包结果", () => {
+  const packs = ["core", "cli", "pi", "dsh"].map((kind) => ({ name: `@fukangz/${kind}-bilibili-subtitles` }));
+  const keyed = Object.fromEntries(packs.map((pack) => [pack.name, pack]));
+  assert.deepEqual(parseWorkspacePacks(JSON.stringify(packs)), packs);
+  assert.deepEqual(parseWorkspacePacks(JSON.stringify(keyed)), packs);
+  assert.throws(() => parseWorkspacePacks("null"), /Invalid npm pack JSON report/);
+  assert.throws(() => parseWorkspacePacks(JSON.stringify(packs.slice(1))), /per workspace/);
 });
 
 test("pack清单必须具有公共入口提示词和许可", () => {

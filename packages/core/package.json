@@ -1,6 +1,6 @@
 {
   "name": "@fukangz/core-bilibili-subtitles",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "搜索 B 站普通视频、浏览自建收藏夹、下载已有字幕并润色为带原片跳转链接的 Markdown 全文，外语字幕自动译为简体中文的共享核心库",
   "license": "MIT",
   "repository": {
@@ -31,6 +31,6 @@
   },
   "engines": { "node": ">=22" },
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
-  "devDependencies": { "@types/node": "^22.20.5" },
+  "devDependencies": { "@types/node": "^22.20.8" },
   "dependencies": { "qrcode-generator": "^2.0.4", "yaml": "^2.9.1" }
 }
