@@ -53,6 +53,6 @@
     "@types/node": "^22.20.8"
   },
   "dependencies": {
-    "@fukangz/core-bilibili-subtitles": "^0.2.0"
+    "@fukangz/core-bilibili-subtitles": "^0.2.1"
   }
 }
