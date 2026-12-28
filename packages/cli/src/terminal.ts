@@ -37,6 +37,7 @@ export function question(io: TerminalIO, label: string, options: { hidden?: bool
         if (text) { text = Array.from(text).slice(0, -1).join(""); if (!options.hidden) io.stderr.write("\b \b"); }
         return;
       }
+      // oxlint-disable-next-line no-control-regex -- intentionally ignore ASCII control characters from terminal input
       if (character && !key?.ctrl && !key?.meta && !/[\x00-\x1f\x7f]/.test(character)) {
         text += character;
         if (!options.hidden) io.stderr.write(character);

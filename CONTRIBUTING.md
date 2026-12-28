@@ -14,7 +14,7 @@
 
 ## 环境准备
 
-CLI 的运行时下限仍是 Node.js 22.19.0。日常开发与发布使用近期的 Node.js 24；CI 固定的 npm 12 需要 24.15.0 或更新的 24.x，或 22.22.2 或更新的 22.x。CI 用 24 跑全仓检查与测试，另用 22 构建并在无 Pi 环境下做真实 tarball 消费验证。
+CLI 的运行时下限仍是 Node.js 22.19.0。日常开发与发布使用近期的 Node.js 24；CI 固定的 npm 12 需要 24.15.0 或更新的 24.x，或 22.22.2 或更新的 22.x。CI 用 24 跑全仓检查、`lint` 与测试，用 22 构建、跑脚本及 `core`/`cli`/`dsh` 单测并在无 Pi 环境下做真实 tarball 消费验证，同时并行执行 `secret-scan` 凭据与禁入文件检查。
 
 1. 装好 Node.js 24 与 npm，fork / clone 仓库。
 2. 全仓 `check` / `test` 需要一个 Pi 宿主充当 peer。CI 与发布 workflow 共用 `.github/actions/prepare/action.yml`，将 npm 固定到 `12.2.3`，并全局安装 `@earendil-works/pi-coding-agent@1.10.0`。本地按同一方式装到**当前这个 Node 安装**下：
@@ -31,6 +31,7 @@ CLI 的运行时下限仍是 Node.js 22.19.0。日常开发与发布使用近期
 npm ci --legacy-peer-deps
 npm run build
 npm run check
+npm run lint
 npm test
 npm run pack:core
 npm run pack:pi
@@ -42,13 +43,14 @@ npm run verify:packages -- --offline
 
 ## 构建与测试
 
-- `build` 依次编译 core、CLI、dsh；根 `check` / `test` 都先 build。仓库没有独立的 lint / format 脚本。
+- `build` 依次编译 core、CLI、dsh；根 `check` / `test` 都先 build。`lint` 使用 `.oxlintrc.json` 执行 `oxlint --type-aware --deny-warnings`（依赖已编译的 `dist/` 与 `packages/pi` peer 链接，建议先跑 `npm run check`）。仓库没有独立 format 脚本。
+- 四个包的边界测试（`packages/*/tests/boundary.test.ts`）分别校验依赖、导出与打包清单；`scripts/security.test.mjs` 校验 `.gitleaks.toml` 规则及仓库未追踪 `.subtitles/`、`.scratch/`、`.env*` 或 `*credentials*.json`。
 - 单包测试不会替你 build core：先跑根 `build`，再如 `npm test --workspace @fukangz/core-bilibili-subtitles`。单文件用 `node --experimental-strip-types --test --test-concurrency=1 packages/core/tests/polish.test.ts`。`--test-concurrency=1` 必须保留。
 - Pi 的 check / test 先运行 `packages/pi/scripts/link-peers.mjs`，在本包 `node_modules` 建宿主链接，不覆盖已有的非符号链接目录。看到“未找到本机 Pi 安装，跳过 peer 链接”时，peer 依赖仍然缺失。
 - 没有 Pi 宿主时，可以先 `npm run build`、`node --test --test-concurrency=1 scripts/*.test.mjs`，再单独跑 core / CLI / dsh 的 workspace check / test，并在交付说明里写明 Pi 未覆盖；全仓 check / test 要等宿主补齐。
 - 测试注入模拟 fetch 与模拟模型，不需要账号，也不产生付费请求。core 润色测试用占位提示词，验证的是编排与校验，不代表真实生成质量。编译通过、模拟测试、隔离安装、真实评估是四类不同证据。
 - `pack:*` 是 dry-run；`verify:packages` 才真实打包四包，在自建临时目录里安装 tgz，验证 core 的 ESM 入口与公共 prompts、CLI 的 bin 与随包 Skill、Pi / dsh 的分发文件、四份 LICENSE，最后清理该目录。它只做打包、安装与文件检查：不启动宿主、不登录、不下载字幕、不调用模型。它先跑 `preflight --offline`，默认 `--prefer-offline`（install 超时 8 秒、不重试），加 `--offline` 则只读 npm 缓存，缺缓存直接失败。验收以这里的真实安装为准：workspace 软链可用只说明本地链接正常，四个本地 tgz 互相可装也不代表 registry 上的 core 已可安装。
-- push / PR 触发 `.github/workflows/ci.yml`，不带发布权限；发布标签只走单包发布流程。workflow 用根 `check` 构建一次，随后直接跑脚本测试与 workspace 测试，省掉 `check` / `test` 各 build 一遍。
+- push / PR 触发 `.github/workflows/ci.yml`，不带发布权限；发布标签只走单包发布流程。workflow 用根 `check` 构建一次，随后跑 `npm run lint`、脚本测试与 workspace 测试，省掉 `check` / `test` 各 build 一遍；`distribution-node22` 在 Node 22 下额外跑脚本与 `core`/`cli`/`dsh` 单测；`secret-scan` 并行执行禁入文件检查与 `gitleaks/gitleaks-action@v3`。
 
 ## 提示词、格式与用量
 

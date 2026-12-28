@@ -132,14 +132,6 @@ function readTimeout(value: unknown, label: string): number | undefined {
   return value;
 }
 
-function optionalString(value: unknown, label: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "string" || !value.trim()) {
-    throw new SubtitleError("INVALID_CONFIG", `${label} 必须是非空字符串`);
-  }
-  return value.trim();
-}
-
 async function readOptional(file: string, label: string, messages?: {
   invalidJson?: string;
   invalidObject?: string;

@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", ".subtitles/**", ".scratch/**"],
+  "plugins": ["typescript", "import", "promise"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-console": "error",
+    "eqeqeq": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "import/no-cycle": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-floating-promises": ["error", { "ignoreVoid": true }],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/dsh/client.js"],
+      "env": { "browser": true },
+      "globals": { "window": "readonly" }
+    },
+    {
+      "files": ["scripts/**/*.mjs", "packages/pi/scripts/**/*.mjs"],
+      "env": { "node": true },
+      "rules": { "no-console": "off" }
+    },
+    {
+      "files": ["**/tests/**/*.ts", "**/*.test.ts", "**/*.test.mjs"],
+      "rules": {
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "ignoreVoid": true,
+            "allowForKnownSafeCalls": [
+              { "from": "package", "package": "node:test", "name": ["test", "describe", "it", "suite"] }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -39,10 +39,12 @@ export interface LoginManagerOptions {
 export class LoginManager {
   private readonly sessions = new Map<string, LoginSession>();
   private readonly now: () => number;
+  private readonly options: LoginManagerOptions;
   private operations: Promise<void> = Promise.resolve();
   private disposed = false;
 
-  constructor(private readonly options: LoginManagerOptions) {
+  constructor(options: LoginManagerOptions) {
+    this.options = options;
     this.now = options.now ?? Date.now;
   }
 

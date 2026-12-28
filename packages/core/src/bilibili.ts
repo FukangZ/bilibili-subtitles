@@ -229,7 +229,9 @@ export function createBilibiliClient(options: {
         }
       }
       if (attempt >= RETRY_DELAYS_MS.length) throw failure;
-      await sleep(RETRY_DELAYS_MS[attempt], options.signal);
+      const delay = RETRY_DELAYS_MS[attempt];
+      if (delay === undefined) throw failure;
+      await sleep(delay, options.signal);
     }
   }
 
@@ -395,7 +397,7 @@ function parsePlayer(data: unknown): { tracks: SubtitleTrack[]; loginRequired: b
       throw error;
     }
     tracks.push({
-      id: String(item.id ?? language),
+      id: typeof item.id === "string" || typeof item.id === "number" ? String(item.id) : language,
       language,
       languageName: typeof item.lan_doc === "string" ? item.lan_doc : language,
       kind: classifyKind(item, subtitleUrl),

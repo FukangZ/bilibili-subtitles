@@ -888,6 +888,7 @@ test("并发润色同一目标得到不同完整文件", async () => {
       } },
     })));
     const [left, right] = await pending;
+    assert.ok(left && right);
     assert.notEqual(left.outputPath, right.outputPath);
     assert.match(await readFile(path.join(cwd, left.outputPath), "utf8"), /这是导语。/);
     assert.match(await readFile(path.join(cwd, right.outputPath), "utf8"), /这是导语。/);

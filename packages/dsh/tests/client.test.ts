@@ -15,6 +15,7 @@ function findButton(node: unknown, label: string): Element | undefined {
     const button = findButton(child, label);
     if (button) return button;
   }
+  return undefined;
 }
 
 test("Web 客户端无需命令服务，配置页可打开和取消扫码登录", async () => {

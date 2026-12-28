@@ -1,0 +1,16 @@
+title = "bilibili-subtitles secret scanning rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "bilibili-sessdata"
+description = "Bilibili SESSDATA session cookie"
+regex = '''(?i)\bSESSDATA["']?\s*[:=]\s*["']?[A-Za-z0-9._-]{6,}(?:%2C|,)\d{9,11}(?:%2C|,)[A-Za-z0-9._*%-]{4,}'''
+keywords = ["sessdata"]
+
+[[rules]]
+id = "bilibili-jct"
+description = "Bilibili bili_jct CSRF cookie"
+regex = '''(?i)\bbili_jct["']?\s*[:=]\s*["']?[0-9a-f]{32}\b'''
+keywords = ["bili_jct"]

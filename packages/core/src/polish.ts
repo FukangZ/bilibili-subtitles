@@ -198,11 +198,12 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
     const validStart = typeof start === "number" && Number.isInteger(start) && start >= 1 && start <= segments.length;
     if (!validStart) errors.push(`第 ${index + 1} 节的 startSegmentId 不存在`);
     starts.push(validStart ? start : Number.NaN);
-    const base = validStart ? {
+    const startSegment = validStart ? segments[start - 1] : undefined;
+    const base = validStart && startSegment ? {
       id: `section-${index + 1}`,
       startSegmentId: start,
       endSegmentId: segments.length,
-      startSeconds: segments[start - 1].startSeconds,
+      startSeconds: startSegment.startSeconds,
     } : undefined;
     if (item.kind === "intro") {
       if (index !== 0) errors.push("intro 只能是第一节");
@@ -222,11 +223,17 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
   });
   if (starts[0] !== 1) errors.push("第一节必须从字幕 1 开始");
   for (let index = 1; index < starts.length; index += 1) {
-    if (!(starts[index] > starts[index - 1])) errors.push("startSegmentId 必须严格递增");
+    const current = starts[index];
+    const previous = starts[index - 1];
+    if (current === undefined || previous === undefined || !(current > previous)) {
+      errors.push("startSegmentId 必须严格递增");
+    }
   }
   if (errors.length > 0) return { errors };
   for (let index = 1; index < outlineSections.length; index += 1) {
-    outlineSections[index - 1].endSegmentId = outlineSections[index].startSegmentId - 1;
+    const previous = outlineSections[index - 1];
+    const current = outlineSections[index];
+    if (previous && current) previous.endSegmentId = current.startSegmentId - 1;
   }
   return { value: { title, sections: outlineSections }, errors: [] };
 }
@@ -244,10 +251,12 @@ export function validateBodies(
   }
   const bodies: Array<{ id: string; text: string }> = [];
   const errors: string[] = [];
-  value.sections.forEach((item, index) => {
+  const rawSections = value.sections;
+  expected.forEach((expectedId, index) => {
+    const item = rawSections[index];
     const text = isRecord(item) && typeof item.text === "string" ? item.text.trim() : "";
-    if (!text) errors.push(`${expected[index]} 的 text 不能为空`);
-    bodies.push({ id: expected[index], text });
+    if (!text) errors.push(`${expectedId} 的 text 不能为空`);
+    bodies.push({ id: expectedId, text });
   });
   if (errors.length === 0 && translation) {
     const japanese = /^(?:ai-)?ja(?:-|$)/i.test(translation.sourceLanguage.trim());
@@ -346,7 +355,9 @@ export function renderArticle(
     if (section.kind === "chapter") {
       lines.push(`${"#".repeat(section.level)} ${section.heading} ${jumpLink(transcript, section.startSeconds)}`, "");
     }
-    lines.push(bodies[index].text, "");
+    const body = bodies[index];
+    if (!body) throw new SubtitleError("MODEL_ERROR", "润色正文缺失");
+    lines.push(body.text, "");
   });
   return `${lines.join("\n").trim()}\n`;
 }

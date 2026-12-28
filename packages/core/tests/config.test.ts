@@ -53,7 +53,9 @@ test("core 扩展只接收信任判定后的配置，通用写入仍支持取消
     for (const projectTrusted of [false, true]) {
       const config = await loadConfig({ userFile, projectFile, projectTrusted, extend: ({ user, project }) => {
         assert.equal(Boolean(project), projectTrusted);
-        return { custom: ((project ?? user)?.polish as { custom: string }).custom };
+        const source = project ?? user;
+        assert.ok(source);
+        return { custom: (source.polish as { custom: string }).custom };
       } });
       assert.equal(config.polish.custom, projectTrusted ? "project" : "user");
     }

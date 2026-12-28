@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "." },
+  "compilerOptions": { "rootDir": ".", "noUncheckedIndexedAccess": true },
   "include": ["src/**/*.ts", "tests/**/*.ts"]
 }

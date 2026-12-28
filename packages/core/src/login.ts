@@ -120,7 +120,7 @@ function readLoginCookie(headers: Headers): LoginCookie {
     if (!name) continue;
     const value = match[2];
     // 保留 SESSDATA 的百分号编码；不接受分隔符或控制字符。
-    if (!/^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/.test(value)) {
+    if (value === undefined || !/^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/.test(value)) {
       throw new SubtitleError("INVALID_RESPONSE", "登录接口返回了无效的凭证");
     }
     cookie[name] = value;

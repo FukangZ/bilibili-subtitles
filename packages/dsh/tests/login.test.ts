@@ -130,7 +130,7 @@ test("路由登出等待在途保存再删除；保存期间取消返回冲突�
   const host = fakeHost({ cwd: "" });
   const saving = deferred();
   const release = deferred();
-  const modify = host.ctx.credentials.modifyRecord;
+  const modify = host.ctx.credentials.modifyRecord.bind(host.ctx.credentials);
   host.ctx.credentials.modifyRecord = (key, update) => modify(key, async (current) => {
     const next = await update(current);
     saving.resolve();
@@ -291,7 +291,7 @@ test("登出删除期间启动的新登录排在删除之后，旧登录不恢�
   host.records.set(COOKIE_KEY, { kind: "grant", payload: cookie });
   const deleting = deferred();
   const release = deferred();
-  const remove = host.ctx.credentials.deleteRecord;
+  const remove = host.ctx.credentials.deleteRecord.bind(host.ctx.credentials);
   host.ctx.credentials.deleteRecord = async (key) => {
     deleting.resolve();
     await release.promise;
@@ -343,7 +343,7 @@ test("保存中登出遇到保存失败仍删除凭据，迟到错误不覆盖 c
 test("登出删除失败向调用者报告，失败不阻塞之后的登出", async () => {
   const host = fakeHost({ cwd: "" });
   host.records.set(COOKIE_KEY, { kind: "grant", payload: cookie });
-  const remove = host.ctx.credentials.deleteRecord;
+  const remove = host.ctx.credentials.deleteRecord.bind(host.ctx.credentials);
   host.ctx.credentials.deleteRecord = async () => { throw new Error("simulated delete failure"); };
   const { login } = scriptedLogin();
   const manager = new LoginManager({ login, save: async () => {} });

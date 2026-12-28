@@ -200,7 +200,7 @@ const polishTool = defineTool({
     outputPath: Type.Optional(Type.String({ minLength: 1, description: "工作目录内的文章相对路径。省略时在原字幕旁生成 <文件名>.polished.md；已存在则自动编号。不要传空字符串。" })),
   }),
   async execute(toolCallId, params, signal, onUpdate, ctx) {
-    let configSecrets: string[] = [];
+    const configSecrets: string[] = [];
     try {
       const { config } = await loadRuntimeConfig();
       const selection = resolveSelection({

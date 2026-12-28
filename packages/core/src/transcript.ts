@@ -98,8 +98,8 @@ export function parseTranscriptMarkdown(source: string): Transcript {
   const text = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source;
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
   if (!match) throw new SubtitleError("INVALID_INPUT", "不是原始字幕 Markdown：文件开头需要 YAML front matter");
-  const yamlBody = match[1];
-  const body = match[2];
+  const yamlBody = match[1] ?? "";
+  const body = match[2] ?? "";
   const yamlLineCount = yamlBody.length === 0 ? 0 : yamlBody.split("\n").length;
   const metadata = parseMetadata(yamlBody);
   const segments = parseCueBody(body, 3 + yamlLineCount);

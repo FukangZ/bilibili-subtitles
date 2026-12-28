@@ -90,6 +90,7 @@ test("内置提示词从编译包位置加载，二维码保持矩形，脱敏�
   assert.ok(prompts.structure.length > 100);
   assert.ok(prompts.polish.length > 100);
   const { lines, width } = encodeQrLines("https://passport.bilibili.com/test");
+  // oxlint-disable-next-line no-control-regex -- intentionally strip ANSI color codes
   const plain = lines.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""));
   assert.ok(plain.length > 10);
   assert.equal(new Set(plain.map((line) => line.length)).size, 1);

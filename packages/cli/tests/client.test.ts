@@ -52,7 +52,9 @@ test("pi-ai routes each API, sends explicit credentials and UA, blocks redirects
       const headers = new Headers(init?.headers);
       assert.equal(headers.get("user-agent"), `bili-subs/${packageVersion}`);
       assert.equal(headers.has("authorization") || headers.has("x-api-key"), true);
-      const body = JSON.parse(String(init?.body));
+      const rawBody = init?.body;
+      assert.ok(typeof rawBody === "string");
+      const body = JSON.parse(rawBody);
       const budget = body.max_tokens ?? body.max_completion_tokens ?? body.max_output_tokens;
       assert.equal(budget, 4096);
       if (item.api === "openai-responses") assert.equal(body.store, false);
@@ -68,7 +70,9 @@ test("pi-ai routes each API, sends explicit credentials and UA, blocks redirects
 test("config test uses at most 256 output tokens", async () => {
   let body: Record<string, unknown> | undefined;
   const fetch = async (_url: string, init?: RequestInit) => {
-    body = JSON.parse(String(init?.body));
+    const rawBody = init?.body;
+    assert.ok(typeof rawBody === "string");
+    body = JSON.parse(rawBody);
     return chat("OK", "stop", { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 });
   };
   const result = await createStageClient({ config: config(), fetch, connectionTest: true }).complete({ system: "reply OK", user: "test" });
@@ -79,7 +83,9 @@ test("config test uses at most 256 output tokens", async () => {
 test("Chat Completions uses the system role for reasoning models on compatible gateways", async () => {
   let messages: Array<{ role: string }> = [];
   const fetch = async (_url: string, init?: RequestInit) => {
-    messages = JSON.parse(String(init?.body)).messages;
+    const rawBody = init?.body;
+    assert.ok(typeof rawBody === "string");
+    messages = JSON.parse(rawBody).messages;
     return chat("OK");
   };
   const client = createStageClient({ config: { ...config(), reasoningEffort: "high" }, fetch });
