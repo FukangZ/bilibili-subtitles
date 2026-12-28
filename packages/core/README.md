@@ -1,10 +1,17 @@
 # @fukangz/core-bilibili-subtitles
 
-[![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
+[![npm version](https://img.shields.io/npm/v/@fukangz/core-bilibili-subtitles?style=flat-square&label=npm)](https://www.npmjs.com/package/@fukangz/core-bilibili-subtitles)
 
-这个宿主无关的核心库可以通过显式传入的登录 Cookie 搜索 B 站普通视频（`searchVideos`）、浏览自建收藏夹（`listFavoriteFolders`、`listFavoriteFolderResources`）、下载已有字幕（`downloadSubtitle`），并通过调用方接入的模型把字幕润色成带原视频跳转链接的 Markdown 全文（`polishTranscript`）。Pi 扩展、dsh 插件、CLI 与其他集成都基于它构建。
+[安装与入口](#安装与入口) · [公共 API](#公共-api) · [视频搜索](#视频搜索) · [浏览自建收藏夹](#浏览自建收藏夹) · [模型适配](#模型适配) · [原始字幕格式](#原始字幕格式) · [错误码](#错误码)
 
-效果示例与各宿主的安装入口见 [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
+**宿主无关的 B 站视频发现、字幕下载与两阶段润色核心库。** `@fukangz/cli-bilibili-subtitles`、`@fukangz/pi-bilibili-subtitles` 与 `@fukangz/dsh-bilibili-subtitles` 均基于本库构建；如果你想在自己的 Agent、服务端或脚本中以代码方式集成这套流程，可直接引入本包。
+
+本库与调用方的职责边界如下：
+
+- **本库负责**：B 站普通视频搜索（含 WBI 签名）、自建收藏夹浏览、已有字幕下载与自动选轨降级、两阶段全文润色编排（结构分析、正文润色、格式修复与跨语翻译校验）、带原片跳转链接的 Markdown 渲染、非覆盖原子写盘及脱敏错误码。
+- **调用方 / 适配层负责**：安全保存并显式传入 B 站 `CookieConfig`（本库不读写凭据文件）、实现 `StageClient` 接入具体模型 SDK 与认证、控制超时与网络重试策略。
+
+> 如果你只想在终端或 Coding Agent（Claude Code、Cursor、Codex、Pi、dsh）中直接使用，无需编写代码，请直接查看效果示例与安装入口：[项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)。
 
 ## 安装与入口
 
