@@ -1,44 +1,71 @@
 # @fukangz/cli-bilibili-subtitles
 
-![bilibili-subtitles：让 AI Agent 帮你搜索、浏览自建收藏夹、下载并润色 B 站视频字幕](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/hero.svg)
+![bilibili-subtitles：把 B 站长视频整理成带原片跳转的可读全文，让 AI Agent 帮你搜索、翻收藏夹、下字幕并按需精校](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/hero.svg)
 
 [![npm version](https://img.shields.io/npm/v/@fukangz/cli-bilibili-subtitles?style=flat-square&label=npm&color=52525b)](https://www.npmjs.com/package/@fukangz/cli-bilibili-subtitles)
 
-B 站上有大量高质量视频——技术讲解、硬核科普、经验分享——但从头到尾看完一支长视频，获取信息的效率太低。直接把字幕下载下来看，B 站自带字幕（尤其是语音识别生成的 AI 字幕）又很难读：没有章节层次，一句话被时间轴切得支离破碎，还夹杂着口头禅和同音错字。
+[效果对比](#效果对比) · [你可以这样用它](#你可以这样用它) · [快速开始](#快速开始) · [配置模型](#配置模型) · [为什么这样设计](#为什么这样设计) · [常见问题](#常见问题)
 
-为了解决这些问题，我们开发了独立的命令行工具 **`bili-subs`**（随包附带通用 **Agent Skill**），面向 **Claude Code、Codex、Cursor** 等各类 Coding Agent 与终端用户。它先提供了两项核心能力——**下载 B 站原始字幕**和**按需润色成可读全文**：你可以直接在终端执行命令，或通过 Skill 让 Agent 零模型费用拉取视频已有字幕，并在需要精读时，把长视频整理成一篇**章节结构清晰、行文流畅、带 `[▶ 分:秒]` 原片跳转链接的简体中文 Markdown 文章**（外语字幕自动译为简体中文），靠阅读快速了解视频内容。
+**把 B 站硬核长视频，整理成值得细读、可随时跳回原片的 Markdown 全文。**
 
-此外，为了让 Agent 和终端用户更好地利用 B 站上的视频资源，我们还补齐了**主动探索 B 站**的能力。你可以直接浏览自己的自建收藏夹，把收藏已久的视频筛选出来对比阅读、整理成文，也能按关键词在 B 站搜索视频、下载字幕做主题调研。
+想快速吸收 B 站上的技术讲解、硬核科普和经验分享，从头看完一支几十分钟的长视频太耗时间；常见的 AI 总结工具只吐出几条干瘪要点，丢失了推导细节；直接看 B 站自带字幕（尤其是语音识别生成的 AI 字幕），又没有章节层次，句子被时间轴切得支离破碎，还夹杂着口水词和同音错字。
 
-![AI 辅助读书合成视频 BV1example 的原始字幕 transcript.md 与润色文章 transcript.polished.md 对比示意图](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/subtitle-comparison.svg)
+**`@fukangz/cli-bilibili-subtitles`** 提供独立的命令行工具 **`bili-subs`** 与随包附带的通用 **Agent Skill**，面向 **Claude Code、Cursor、Codex** 等各类 Coding Agent 与终端用户：**它先下载 B 站视频已有的字幕，再按需将其润色整理成一篇结构清晰、带原片跳转链接的完整 Markdown 文章**，让你通过阅读就能高效吃透视频内容；同时支持**翻看你的自建收藏夹或按关键词搜全站**，先帮你筛出值得看的视频，再把讲得最透的那一期整理成文。
 
-产物默认保存在当前工作目录的 `.subtitles/<BV号>-<视频标题>/` 下，保留原始字幕 `transcript.md` 并按需生成润色文章 `transcript.polished.md`。你可以在[原始字幕（`transcript.md`）](https://github.com/FukangZ/bilibili-subtitles/blob/main/docs/examples/transcript.md) · [润色文章（`transcript.polished.md`）](https://github.com/FukangZ/bilibili-subtitles/blob/main/docs/examples/transcript.polished.md) 查看完整合成示例。
+具体来说，它围绕这套流程解决了四个关键问题：
+
+- **整理成完整文章，不做缩水摘要**：润色不是把视频压成几条提纲，而是划分多级章节、合拢碎句、清理口头禅并修正同音错字，尽量忠实保留原话细节与论述次序（缺少中文字幕时自动降级外语轨，润色时译为流畅简体中文）。
+- **章节自带 `[▶ 分:秒]` 原片跳转**：纯文字承载不了图表、演示或代码时，点击每个章节标题旁的跳转链接即可直达 B 站原片对应时刻核对画面。
+- **先零费用挑片，再按需精校**：“搜视频、翻自建收藏夹与下载原始字幕”均不调用润色模型。你可以直接或通过 Agent 先批量拉取原始字幕横向对比、排雷，等你选中最值得细读的一期，再单独生成精校文章。
+- **不绑定特定宿主，长视频不爆上下文，扫码免抠 Cookie**：随包提供通用 Agent Skill，可在各类 Coding Agent 对话中直接触发，也可在终端独立运行；润色由 CLI 直接读盘并另起独立模型调用完成，不挤占主对话窗口；`bili-subs login` 终端扫码登录，凭据独立保存在用户级目录，绝不发送给大模型。
 
 ---
 
-## 你可以用它做什么
+## 效果对比
 
-接入随包附带的 `bilibili-subtitles` Skill 后，你可以直接用自然语言让 Claude Code、Codex、Cursor 等 Agent 完成以下任务（也可以直接在终端运行对应命令）：
+整个过程对应两份本地 Markdown 文件：下载会先保存一份逐行带时间戳的**原始字幕**（`transcript.md`），润色则会基于它生成带章节与原片跳转链接的**可读全文**（`transcript.polished.md`）。下面的片段直观展示了从 B 站 AI 字幕到精校文章的变化：
 
-- **把一支长视频整理成可读文章**
-  > *“把 `https://www.bilibili.com/video/BV1EXAMPLE01/?p=2` 整理成 Markdown 文章。”*
-  >
-  > 先下载该分 P 的原始字幕，再整理为带多级章节、行文流畅的简体中文全文（尽量保留原话细节与推导过程，不做缩水摘要）。当视频提到图表、演示或代码时，点击章节旁的 **`[▶ 分:秒]`** 即可直接跳回 B 站原片对应位置；外语字幕会自动译为简体中文。
+![AI 辅助读书合成视频 BV1example 的原始字幕 transcript.md 与润色文章 transcript.polished.md 对比示意图](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/subtitle-comparison.svg)
 
-- **只下载原始字幕，零开销快速浏览**
-  > *“帮我下载 `BV1EXAMPLE01` 的字幕。”*
-  >
-  > 只获取视频已有的字幕轨道并保存为带视频元数据的 `transcript.md`，不调用大模型、速度快，适合先快速扫一遍内容，或留作本地底稿随时核对、手动微调后再润色。
+产物默认保存在当前工作目录的 `.subtitles/<BV号>-<视频标题>/` 下（重复运行会自动编号，不会覆盖已有文件）。想看完整的 YAML 元数据头（标题、UP 主、发布时间、播放/点赞快照等）和多章节正文，可以直接点开这两份合成示例文档（`BV1example`、作者、统计与字幕均为虚构）：
 
-- **翻自己吃灰的自建收藏夹，做主题调研**
-  > *“翻一下我的自建收藏夹，挑出和「AI 辅助读书」相关的视频先只下字幕对比，选讲得最好的一条再润色成文章。”*
-  >
-  > 可以浏览你的自建收藏夹（不含订阅的收藏夹或合集），先批量下载原始字幕横向对比（不产生润色模型费用），等你选中最值得细读或留档的一期，再按需润色成文。
+- [完整原始字幕示例（`transcript.md`）](https://github.com/FukangZ/bilibili-subtitles/blob/main/docs/examples/transcript.md)
+- [完整润色文章示例（`transcript.polished.md`）](https://github.com/FukangZ/bilibili-subtitles/blob/main/docs/examples/transcript.polished.md)
 
-- **按关键词搜全站视频，补充最新内容**
-  > *“在 B 站搜一下「AI 辅助读书」播放量高或最新发布的相关视频，挑两条下载字幕补充对比。”*
-  >
-  > 可按关键词和排序方式（综合、最多播放、最新发布、最多弹幕或最多收藏）搜索普通视频，把“找视频 → 下字幕 → 挑重点精校”串成完整流程。
+---
+
+## 你可以这样用它
+
+接入随包附带的 `bilibili-subtitles` Skill 后，你可以直接用自然语言让 Claude Code、Cursor、Codex 等 Agent 完成任务（也可以在终端直接运行对应命令）。常见用法按从单条精读到批量挑片分为三种：
+
+### 1. 把一条长视频整理成精读文章
+
+遇到想啃下来的长视频，直接把链接或 BV 号丢给 Agent：
+
+> *“把 `https://www.bilibili.com/video/BV1EXAMPLE01/?p=2` 整理成一篇 Markdown 文章。”*
+
+CLI 会先下载该视频（或指定分 P）已有的字幕轨道保存为 `transcript.md`，再另起独立模型调用润色为 `transcript.polished.md`——划分多级章节、顺句纠错、尽量保留完整推导过程，并在每个章节旁挂上 **`[▶ 分:秒]`** 原片跳转链接；若原字幕为外语，润色时会自动译为流畅的简体中文。
+
+> **关于费用与上下文**：润色会**额外发起独立的模型调用**（产生相应模型费用），直接从本地读取 `transcript.md` 并写出成稿，**默认不把整篇字幕或文章塞进当前 Agent 的对话上下文**，长视频也不会撑爆聊天窗口。
+
+### 2. 翻吃灰收藏夹或搜全站，先零费用挑片再精读
+
+很多时候，比“看长视频慢”更头疼的是**不知道哪一条值得精读**。你可以先让 Agent 替你筛选对比，再决定把哪一期润色成文：
+
+- **翻自建收藏夹**（不含订阅的收藏夹或合集）：
+  > *“翻一下我的自建收藏夹，挑出和「AI 辅助读书」相关的视频先只下原始字幕对比各家方案，给我一份推荐；讲得最透彻的那一期再润色成文章。”*
+- **按关键词搜全站补充**：
+  > *“再在 B 站搜一下「AI 辅助读书」播放量高或最新发布的相关视频，挑两三条干货多的下字幕补充对比，把最值得留档的一条精校成文。”*
+
+搜索视频（支持综合、最多播放、最新发布、最多弹幕、最多收藏排序）、翻自建收藏夹和下载原始字幕**均不调用润色模型（零润色费用）**。Agent 会筛出具备可用 BV 号的候选视频，批量下载原始字幕并按需读取原稿做横向对比；等你拍板后，再只对选中的视频触发精校。
+
+### 3. 只下载原始字幕当本地底稿（零模型费用）
+
+如果只想先拿一份带视频元数据的逐行时间轴文本，也可以只运行下载步骤：
+
+> *“帮我下载 `BV1EXAMPLE01` 的字幕，先不用润色。”*
+
+这一步只读取视频**已有的字幕轨道**，**不调用大模型、速度快且零费用**；工具默认只将 `transcript.md` 写入本地并返回路径，不会把全文强行塞进当前对话。你可以留作底稿随时核对原话、手动改好专有名词后再润色，或换不同模型重跑对比。
 
 ---
 
@@ -46,9 +73,9 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 
 环境要求：Node.js 22.19+。
 
-1. **全局安装并登录 B 站账号**
+> **关于 B 站登录与隐私安全**：获取 B 站 AI 字幕、搜索视频和浏览自建收藏夹都需要有效的 B 站登录态，安装后在终端扫码登录一次即可（免去手动复制 Cookie）。凭据单独保存在用户级配置目录的 `credentials.json`（`0600` 权限），**仅发往 B 站接口，不写入项目目录、不与 Pi 或 dsh 共享，也绝不发送给大模型**。
 
-   获取 B 站 AI 字幕、搜索视频和浏览自建收藏夹都需要有效的 B 站登录态。安装后在终端运行 `bili-subs login`，用手机 B 站 App 扫码确认即可（无需手动复制 Cookie）：
+1. **全局安装并登录 B 站账号**
 
    ```sh
    # 全局安装 CLI
@@ -60,7 +87,7 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 
 2. **按需配置润色模型**
 
-   仅搜视频、翻收藏夹和下载原始字幕可跳过此步。如需润色成文，由于独立 CLI 没有可复用的宿主会话模型，运行交互配置填写模型接口与 API Key（密钥隐藏输入；字段说明见下文[配置模型](#配置模型)）：
+   仅搜视频、翻收藏夹和下载原始字幕可跳过此步。如需润色成文，由于独立 CLI 没有可复用的宿主会话模型，运行交互配置填写模型接口与 API Key（密钥隐藏输入；字段说明见下文 [配置模型](#配置模型)）：
 
    ```sh
    bili-subs config
@@ -68,10 +95,9 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 
 3. **接入 Coding Agent，或直接在终端使用**
 
-   - **接入 Claude Code、Codex、Cursor 等 Agent**：把随包附带的 `bilibili-subtitles` Skill 复制到 Agent 的 skills 目录即可直接用自然语言对话，Skill 会自动区分零开销发现/下载与按需计费润色：
+   - **接入 Claude Code、Codex、Cursor 等 Agent**：把随包附带的 `bilibili-subtitles` Skill 复制到 Agent 的 skills 目录即可直接用自然语言对话，Skill 会自动区分零开销发现/下载与按需计费润色（以下为 macOS / Linux 示例，Claude Code 可改为 `~/.claude/skills/`；Windows 用户可先运行 `npm root -g` 找到全局安装目录后手动复制该文件夹）：
 
      ```sh
-     # 通用目录；Claude Code 可改为 ~/.claude/skills/
      mkdir -p ~/.agents/skills
      cp -R "$(npm root -g)/@fukangz/cli-bilibili-subtitles/skills/bilibili-subtitles" ~/.agents/skills/
      ```
@@ -136,7 +162,27 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 
 ---
 
-## 工作原理
+## 为什么这样设计
+
+整个工作流刻意拆分为**零模型开销的“发现与下载”**和**按需触发的“独立润色”**两个阶段，整体链路如下：
+
+![发现视频与下载原始字幕零模型开销，可在 transcript.md 直接止步供 Agent 调研；需要精校时再另起独立模型调用润色为 transcript.polished.md，字幕不进入当前对话上下文](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/workflow.svg)
+
+### 为什么把“下载”和“润色”拆成两步？
+
+- **零成本广度挑片，按需精校**：下载只读取视频已有字幕轨道，速度快且不花模型费用。让 Agent 翻收藏夹或搜全站时，可以先拉取多条原始字幕快速筛选对比，只为真正值得细读的视频支付精校费用。
+- **独立模型调用，不污染当前对话上下文**：润色不是让当前对话里的 Agent 先把整篇字幕读进聊天记录再改写，而是由 CLI 直接从本地读取 `transcript.md`、另起独立的模型请求写出 `transcript.polished.md`，只把输出路径和简短结果（含已报告用量）返回给主对话——长视频字幕既不挤占主对话上下文，也不会把无关的聊天历史带进润色请求。
+- **本地底稿可核对、可复用**：原始字幕 `transcript.md` 始终保留在本地。你可以随时对照原话核查、手动修正专有名词后再润色，或者换一个模型重新润色，无需重复下载。
+
+### 适用前提与边界
+
+- **只读取视频已有字幕轨道**：优先选择中文字幕（同档优先人工轨道，含 B 站 AI 字幕），缺中文时自动降级选择英文或其他外语轨并在润色时译为简体中文；若视频无可用字幕轨道（`NO_SUBTITLE`），会明确提示并跳过，**不做音视频下载、语音转写或画面识别**——以此换取秒级响应与零本地算力批量筛片。
+- **支持的链接格式**：支持 BV 号与完整 `bilibili.com/video/BV...` 链接（含指定分 P）；**暂不支持 `b23.tv` 分享短链**。
+- **收藏夹范围**：仅支持读取当前登录账号的**自建收藏夹**（含私密），不含订阅的收藏夹或视频合集。
+- **路径与防覆盖边界**：CLI 的路径参数（`--out`、字幕路径）均限定为当前工作目录内的相对路径，不接受绝对路径或目录外路径；重复输出会自动编号，不会覆盖已有文件。
+- **忠实润色目标与核对入口**：润色仅在你明确要求时触发，以忠实还原原意与论述次序为目标；受模型能力及字幕本身不含画面信息所限，关键数据、图表或代码建议结合章节旁的 `[▶ 分:秒]` 跳转链接回看原片核对。
+
+### 命令一览
 
 `bili-subs` 提供了覆盖“找视频 → 下字幕 → 润色成文”的完整命令链路（外加登录与配置子命令；接入 Skill 后由 Agent 按意图自动调用）：
 
@@ -149,14 +195,6 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 | `bili-subs polish <字幕路径> [--out FILE]` | 另起独立模型调用，将原始字幕润色为带章节与原片跳转的 `transcript.polished.md`（外语自动译为简体中文） | 是（独立调用，字幕不进当前对话上下文） |
 | `bili-subs login` | 终端扫码登录并保存用户级 B 站凭据 | 否 |
 | `bili-subs config` / `config show` / `config test` | 交互配置模型、查看脱敏配置，或发送最小请求测试连通性 | 仅 `config test`（少量费用） |
-
-![发现视频与下载原始字幕零模型开销，可在 transcript.md 直接止步供 Agent 调研；需要精校时再另起独立模型调用润色为 transcript.polished.md，字幕不进入当前对话上下文](https://cdn.jsdelivr.net/gh/FukangZ/bilibili-subtitles@main/assets/readme/workflow.svg)
-
-### 为什么把“下载”和“润色”拆成两步？
-
-- **零成本广度调研，按需精校**：下载只获取视频已有字幕（不做音视频下载、语音转写或画面识别），速度快且不花模型费用。让 Agent 翻收藏夹或搜主题时，可以先一口气拉取多条原始字幕快速筛选、对比，只对真正值得细读或留档的视频再润色，兼顾效率与成本。
-- **独立模型调用，不污染当前对话上下文**：润色并不是让当前对话里的 Agent 先把整篇字幕读进聊天记录再改写，而是由 CLI 直接从本地读取 `transcript.md`、另起独立的模型请求完成整理并写入 `transcript.polished.md`，只把输出路径和简短结果返回给主对话——长视频字幕既不挤占主对话上下文，也不会把无关的聊天历史带进润色请求。
-- **本地底稿可核对、可复用**：原始字幕 `transcript.md` 始终保留在本地。你可以随时对照原话核查、手动改好几个专有名词后再润色，或者换一个模型重新润色，无需重复下载。
 
 ### 输出流与退出码
 
@@ -178,13 +216,13 @@ B 站上有大量高质量视频——技术讲解、硬核科普、经验分享
 - **模型未配置、认证失败或请求失败**：用 `bili-subs config show` 检查脱敏配置，用 `bili-subs config` 更新 `api`、`baseUrl`、`model` 与密钥，再用 `bili-subs config test` 验证连通性（无需重新登录 B 站）。
 - **提示字幕超出上下文或输出被截断**：换用上下文更大的模型并将 `contextWindow` 改为实际值；输出截断时在模型允许范围内调大 `maxTokens` 或换用输出上限更高的模型。
 - **长视频请求超时**：在 `config.json` 中调大 `polish.timeoutMs`（例如设为 `300000`）。
-- **遇到 `NO_SUBTITLE`、不支持 `b23.tv`、仅支持自建收藏夹、触发限流，或提示路径被拒绝**：前几项属于 B 站字幕轨道与接口本身的通用边界（详见[项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)与 [Core 文档](https://github.com/FukangZ/bilibili-subtitles/blob/main/packages/core/README.md)）；CLI 的路径参数（`--out`、字幕路径）均限定为当前工作目录内的相对路径，不接受绝对路径或目录外路径。
+- **遇到 `NO_SUBTITLE`、不支持 `b23.tv`、仅支持自建收藏夹、触发限流，或提示路径被拒绝**：通用接口与轨道限制见上方 [适用前提与边界](#适用前提与边界) 及 [Core 文档](https://github.com/FukangZ/bilibili-subtitles/blob/main/packages/core/README.md)；路径被拒绝时，请确认传入的是当前工作目录内的相对路径。
 
 ---
 
 ## 延伸阅读
 
-- [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)（完整介绍与其他入口：Pi / dsh）
+- [项目主 README](https://github.com/FukangZ/bilibili-subtitles/blob/main/README.md)（完整项目介绍与其他原生入口：Pi / dsh）
 - [架构与数据流](https://github.com/FukangZ/bilibili-subtitles/blob/main/docs/architecture.md)（两阶段编排、协议适配与技术实现细节）
 - [安全政策](https://github.com/FukangZ/bilibili-subtitles/blob/main/SECURITY.md)（凭据存储、网络与文件信任边界）
 - [Core 核心库与文件格式规范](https://github.com/FukangZ/bilibili-subtitles/blob/main/packages/core/README.md)
