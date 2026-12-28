@@ -56,3 +56,46 @@ test("client.js 是无构建的 ModuleLoader 脚本，不含 import 或 Cookie �
   assert.doesNotMatch(client, /^\s*import\s/m);
   assert.doesNotMatch(client, /SESSDATA|bili_jct/);
 });
+
+function collectLocaleLeaves(value: unknown, prefix = ""): Map<string, unknown> {
+  assert.ok(typeof value === "object" && value !== null && !Array.isArray(value), `${prefix || "<root>"} 必须是普通对象`);
+  const result = new Map<string, unknown>();
+  for (const [key, entry] of Object.entries(value)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+    if (typeof entry === "object" && entry !== null && !Array.isArray(entry)) {
+      for (const [nestedKey, nestedValue] of collectLocaleLeaves(entry, fullKey)) {
+        result.set(nestedKey, nestedValue);
+      }
+    } else {
+      result.set(fullKey, entry);
+    }
+  }
+  return result;
+}
+
+test("locale/en.json 与 locale/zh.json 的键结构一致且叶子均为非空字符串", async () => {
+  const en = collectLocaleLeaves(JSON.parse(await readFile(path.join(root, "locale/en.json"), "utf8")));
+  const zh = collectLocaleLeaves(JSON.parse(await readFile(path.join(root, "locale/zh.json"), "utf8")));
+  assert.deepEqual([...en.keys()].sort(), [...zh.keys()].sort());
+  for (const [label, map] of [["en", en], ["zh", zh]] as const) {
+    for (const [key, value] of map) {
+      assert.equal(typeof value, "string", `locale/${label}.json ${key} 必须是字符串`);
+      assert.ok((value as string).trim().length > 0, `locale/${label}.json ${key} 不能为空`);
+    }
+  }
+});
+
+test("插件市场素材 screenshots.json、icon.svg 和 icon-180.png 均存在且非空", async () => {
+  const screenshots = JSON.parse(await readFile(path.join(root, "screenshots.json"), "utf8")) as unknown;
+  assert.ok(Array.isArray(screenshots) && screenshots.length > 0);
+  for (const entry of screenshots) {
+    assert.equal(typeof entry, "string");
+    assert.ok(!path.isAbsolute(entry) && !entry.split("/").includes(".."), `screenshots.json 路径必须是安全相对路径: ${entry}`);
+    const content = await readFile(path.join(root, entry));
+    assert.ok(content.length > 0, `截图文件为空: ${entry}`);
+  }
+  for (const icon of ["icon.svg", "icon-180.png"]) {
+    const content = await readFile(path.join(root, icon));
+    assert.ok(content.length > 0, `图标文件为空: ${icon}`);
+  }
+});

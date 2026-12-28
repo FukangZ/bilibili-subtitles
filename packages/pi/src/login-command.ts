@@ -3,7 +3,7 @@ import { matchesKey, Text, type Component } from "@earendil-works/pi-tui";
 import path from "node:path";
 import {
   encodeQrLines, isSubtitleError, loginWithQr,
-  type FetchLike, type LoginProgress, type MutationQueue, type CookieConfig,
+  type FetchLike, type LoginProgress, type MutationQueue,
 } from "@fukangz/core-bilibili-subtitles";
 import { credentialPath, migratePiCookie, writePiCredentials } from "./credentials.ts";
 

@@ -116,7 +116,7 @@ window.__ModuleLoader__.load({
           }
           timer = setTimeout(tick, POLL_MS);
         };
-        (async () => {
+        void (async () => {
           try {
             const started = await post('/login/start');
             if (!alive) { post('/login/cancel', { id: started.id }).catch(() => {}); return; }
@@ -179,7 +179,7 @@ window.__ModuleLoader__.load({
     }
 
     function AccountSection() {
-      const version = React.useSyncExternalStore(account.subscribe, () => account.version);
+      const version = React.useSyncExternalStore((fn) => account.subscribe(fn), () => account.version);
       const [status, setStatus] = React.useState({ loading: true });
       const [busy, setBusy] = React.useState(false);
       React.useEffect(() => {
@@ -272,7 +272,7 @@ window.__ModuleLoader__.load({
     }
 
     function Overlay() {
-      const open = React.useSyncExternalStore(overlay.subscribe, () => overlay.open);
+      const open = React.useSyncExternalStore((fn) => overlay.subscribe(fn), () => overlay.open);
       if (!open) return null;
       return h('div', {
         'data-bili-overlay': 'true',

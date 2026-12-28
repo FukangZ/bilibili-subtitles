@@ -159,7 +159,7 @@ test("下载入口保留裸 BV、@ 前缀及完整链接的解析行为", async 
 
 test("下载入口在请求前拒绝无效来源并保留错误文案", async () => {
   await withDir(async (cwd) => {
-    for (const [source, message] of [
+    const cases: ReadonlyArray<readonly [string, string]> = [
       [" @", "缺少 BV 号或视频链接"],
       ["not-a-link", "无法识别的视频来源"],
       ["https://b23.tv/abc", "第一版不支持 b23.tv 短链，请使用 BV 号或完整视频链接"],
@@ -169,7 +169,8 @@ test("下载入口在请求前拒绝无效来源并保留错误文案", async ()
       ["https://www.bilibili.com/video/av123", "链接里没有 BV 号"],
       ["https://www.bilibili.com/video/BV1test?p=0", "链接中的 p 不是有效分P"],
       ["https://www.bilibili.com/video/BV1test?p=01", "链接中的 p 不是有效分P"],
-    ]) {
+    ];
+    for (const [source, message] of cases) {
       await assert.rejects(() => downloadSubtitle({
         source, cwd, config: config(), queue: passthroughQueue,
         fetch: async () => { assert.fail("无效来源不应发出请求"); },
@@ -615,9 +616,10 @@ async function downloadOne(cwd: string, tracks: unknown[]) {
     const content = url.includes("human") ? "人工字幕" : "其他";
     return json({ body: [{ from: 0, to: 1, content }] });
   };
+  const firstId = (tracks[0] as { id?: unknown }).id;
   return downloadSubtitle({
     source: "@BV1test",
-    outputDir: `.run-${tracks.length}-${String((tracks[0] as { id?: unknown }).id ?? "x")}`,
+    outputDir: `.run-${tracks.length}-${typeof firstId === "string" || typeof firstId === "number" ? String(firstId) : "x"}`,
     cwd,
     config: config(),
     fetch: fetch as typeof fetch,

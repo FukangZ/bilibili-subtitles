@@ -704,6 +704,7 @@ test("prepare 抛错、stream 抛错和流内失败统一限流诊断且不重�
       const upstream = Object.assign(new Error("fake-secret"), { code: "AUTH", failure, details: { secret: "fake-secret" }, cause: "fake-secret" });
       const host = fakeHost({ cwd,
         prepare: entry === "prepare" ? async () => { throw upstream; } : undefined,
+        // oxlint-disable-next-line require-yield -- intentionally throw before yielding to simulate stream failure
         streams: entry === "stream" ? [async function* () { throw upstream; }] : [[{ type: "finish", reason: { kind: "error", failure } }]],
       });
       const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: biliFetch() as typeof fetch });
@@ -741,6 +742,7 @@ test("已确认的宿主错误分类在三种入口一致，未知代码不凭 H
         const failure = { code, status: 429, providerRetryAfterMs: 0, message: "secret RATE_LIMIT", cause: { code: "AUTH" } };
         const host = fakeHost({ cwd,
           prepare: entry === "prepare" ? async () => { throw Object.assign(new Error("secret"), failure); } : undefined,
+          // oxlint-disable-next-line require-yield -- intentionally throw before yielding to simulate stream failure
           streams: entry === "stream" ? [async function* () { throw { failure }; }] : [[{ type: "finish", reason: { kind: "error", failure } }]],
         });
         const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: biliFetch() as typeof fetch });
@@ -768,6 +770,7 @@ test("受控模型错误保留分类，但错误出口只接受白名单字段�
       secret: "secret-details",
       diagnostic: { stage: "secret-stage", attempt: 9, operation: "secret-operation", reason: "secret-reason", hostCode: "secret-host", httpStatus: 600, retryAfterMs: -1, requestId: "secret-request" },
     });
+    // oxlint-disable-next-line require-yield -- intentionally throw before yielding to simulate stream failure
     const host = fakeHost({ cwd, streams: [async function* () { throw failure; }] });
     const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: biliFetch() as typeof fetch });
     const { transcriptPath } = await download.execute({ source: "BV1test" }, exec()) as { transcriptPath: string };

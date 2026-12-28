@@ -9,6 +9,7 @@
   "scripts": {
     "build": "npm run build --workspace @fukangz/core-bilibili-subtitles && npm run build --workspace @fukangz/cli-bilibili-subtitles && npm run build --workspace @fukangz/dsh-bilibili-subtitles",
     "check": "npm run build && npm run check --workspaces --if-present",
+    "lint": "oxlint --type-aware --deny-warnings",
     "test": "npm run build && node --test --test-concurrency=1 scripts/*.test.mjs && npm test --workspaces --if-present",
     "verify:packages": "node scripts/verify-packages.mjs",
     "release:preflight": "node scripts/preflight.mjs",
@@ -21,6 +22,8 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^7.1.2"
   }
 }

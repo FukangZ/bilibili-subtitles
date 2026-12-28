@@ -151,7 +151,9 @@ test("polish 自动翻译外语，单行展示来源并保留原字幕和格式�
     const fetch = async (_url: string, init?: RequestInit) => {
       calls += 1;
       assert.equal(init?.redirect, "error");
-      const body = JSON.parse(String(init?.body));
+      const rawBody = init?.body;
+      assert.ok(typeof rawBody === "string");
+      const body = JSON.parse(rawBody);
       assert.equal(body.model, "demo");
       const text = calls === 1 ? "bad JSON" : calls === 2
         ? JSON.stringify({ title: "文章标题", sections: [{ kind: "chapter", heading: "正文", level: 2, startSegmentId: 1 }] })
@@ -193,7 +195,9 @@ test("polish 拦截跨语正文回显，单次修复失败时以安全诊断退�
         ];
         const requests: string[] = [];
         const fetch = async (_url: string, init?: RequestInit) => {
-          const body = JSON.parse(String(init?.body));
+          const rawBody = init?.body;
+      assert.ok(typeof rawBody === "string");
+      const body = JSON.parse(rawBody);
           requests.push(body.messages[1].content);
           const reply = replies.shift();
           assert.ok(reply);
@@ -243,7 +247,9 @@ test("config test 只发一个不超过配置或 256 tokens 的请求", async ()
     let calls = 0;
     const fetch = async (_url: string, init?: RequestInit) => {
       calls += 1;
-      const body = JSON.parse(String(init?.body));
+      const rawBody = init?.body;
+      assert.ok(typeof rawBody === "string");
+      const body = JSON.parse(rawBody);
       assert.ok((body.max_output_tokens ?? body.max_tokens) <= 128);
       return new Response([
         { type: "response.output_item.added", output_index: 0, item: { id: "m1", type: "message", role: "assistant", status: "in_progress", content: [] } },

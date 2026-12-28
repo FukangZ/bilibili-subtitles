@@ -89,7 +89,7 @@ function parseModelConfig(record: ConfigFile): ModelConfig {
     config[key] = record[key].trim();
   }
   if (record.reasoningEffort !== undefined) {
-    if (!["minimal", "low", "medium", "high", "xhigh", "max"].includes(String(record.reasoningEffort))) invalid("reasoningEffort 必须是 pi-ai 支持的思考等级");
+    if (typeof record.reasoningEffort !== "string" || !["minimal", "low", "medium", "high", "xhigh", "max"].includes(record.reasoningEffort)) invalid("reasoningEffort 必须是 pi-ai 支持的思考等级");
     config.reasoningEffort = record.reasoningEffort as ModelConfig["reasoningEffort"];
   }
   for (const key of ["contextWindow", "maxTokens"] as const) {

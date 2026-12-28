@@ -30,8 +30,8 @@ export async function runCli(argv: string[], overrides: Partial<CliRuntime> = {}
     const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, strict: true,
       options: { page: { type: "string" }, out: { type: "string" }, order: { type: "string" }, help: { type: "boolean", short: "h" } },
     });
-    if (values.help || positionals.length === 0) { runtime.stdout.write(HELP); return 0; }
     const [command, target, ...extra] = positionals;
+    if (values.help || !command) { runtime.stdout.write(HELP); return 0; }
     if (command === "favorites" ? extra.length > 1 : extra.length > 0) invalid("参数过多");
     const credentialFile = credentialsFile(runtime.configFile);
     const config = await loadCliConfig(runtime.configFile);
@@ -56,6 +56,7 @@ export async function runCli(argv: string[], overrides: Partial<CliRuntime> = {}
     const usageNote = failure.usage
       ? `（截至失败已报告用量：${JSON.stringify(failure.usage)}；${failure.usageStatus === "partial" ? "部分" : "完整"}）`
       : "（未收到用量报告，不能据此判断是否计费）";
+    // oxlint-disable-next-line no-control-regex -- intentionally strip ANSI escape sequences
     const safeMessage = `${redact(repairHint(failure), secrets)}${failure.usageStatus || failure.usage ? usageNote : ""}`.replace(/\x1b/g, "");
     runtime.stderr.write(`${safeMessage}\n`);
     return ["INVALID_INPUT", "INVALID_CONFIG", "AUTH_REQUIRED", "LOGIN_EXPIRED", "MODEL_AUTH_REQUIRED", "MODEL_NOT_FOUND", "MODEL_REQUEST_REJECTED", "POLISH_LANGUAGE_UNSUPPORTED"].includes(failure.code) ? 2 : 1;
@@ -272,7 +273,9 @@ function renderFavoriteFolderResourcesResult(result: FavoriteFolderResourcesResu
 }
 
 function singleLine(value: unknown): string {
-  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  const text = typeof value === "string" || typeof value === "number" || typeof value === "boolean" || typeof value === "bigint"
+    ? String(value)
+    : JSON.stringify(value) ?? "";
   return text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (char) => {
     const escaped = JSON.stringify(char).slice(1, -1);
     return escaped === char ? `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}` : escaped;

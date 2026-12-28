@@ -37,6 +37,8 @@ jobs:
       # Root check builds once; test workspaces directly rather than rebuilding.
       - name: Type check all packages
         run: npm run check
+      - name: Lint all packages
+        run: npm run lint
       - name: Test all packages
         run: node --test --test-concurrency=1 scripts/*.test.mjs && npm test --workspaces --if-present
       - name: Verify real package distributions
