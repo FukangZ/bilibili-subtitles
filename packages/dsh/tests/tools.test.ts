@@ -33,7 +33,7 @@ function biliFetch(seen: Array<{ url: string; cookie: string | null }> = []) {
   };
 }
 
-const structure = JSON.stringify({ title: "文章", sections: [{ kind: "intro", startSegmentId: 1 }, { kind: "chapter", heading: "第一章", level: 2, startSegmentId: 2 }] });
+const structure = JSON.stringify({ title: "文章", overview: "概述视频主题。", sections: [{ kind: "intro", startSegmentId: 1 }, { kind: "chapter", heading: "第一章", level: 2, summary: "说明第一章内容。", startSegmentId: 2 }] });
 const bodies = JSON.stringify({ sections: [{ id: "section-1", text: "开头介绍主题。" }, { id: "section-2", text: "进入第一章。" }] });
 
 test("入口不依赖命令服务，仅注册工具与配置页登录路由", async () => {
@@ -508,7 +508,7 @@ test("下载经 ctx.fs 写入工作目录，Cookie 只发给 API，渲染摘要"
 
 test("dsh 交付日语轨道降级和自动翻译提示，累积正文格式修复用量", async () => {
   await withDir(async (cwd) => {
-    const outline = JSON.stringify({ title: "示例", sections: [{ kind: "chapter", heading: "原始字幕", level: 2, startSegmentId: 1 }] });
+    const outline = JSON.stringify({ title: "示例", overview: "概述原始字幕主题。", sections: [{ kind: "chapter", heading: "原始字幕", level: 2, summary: "说明原始字幕内容。", startSegmentId: 1 }] });
     const prose = JSON.stringify({ sections: [{ id: "section-1", text: "这是原始字幕。" }] });
     const host = fakeHost({ cwd, streams: [text(outline), text("invalid JSON"), text(prose)] });
     const [download, polish] = createTools({ ctx: host.ctx, config: () => ({}), fetch: async (url) => {
@@ -571,7 +571,7 @@ test("dsh 跨语正文回显触发单次格式修复，二次失败投影安全�
           segments: [{ id: 1, startSeconds: 12, text: source }],
         });
         await writeFile(path.join(cwd, "transcript.md"), original);
-        const outline = JSON.stringify({ title: "测量结果", sections: [{ kind: "intro", startSegmentId: 1 }] });
+        const outline = JSON.stringify({ title: "测量结果", overview: "概述测量结果。", sections: [{ kind: "intro", startSegmentId: 1 }] });
         const echo = JSON.stringify({ sections: [{ id: "section-1", text: source }] });
         const prose = JSON.stringify({ sections: [{ id: "section-1", text: translated }] });
         const host = fakeHost({ cwd, streams: [text(outline), text(echo), text(repaired ? prose : echo)] });

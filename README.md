@@ -35,7 +35,7 @@
 
 ## 效果对比：从碎台词到可读文章
 
-整个过程对应两份本地 Markdown 文件：下载会先保存一份逐行带时间戳的**原始字幕**（`transcript.md`），润色则会基于它生成带章节与原片跳转链接的**可读全文**（`transcript.polished.md`）。下面的片段直观展示了从 B 站 AI 字幕到精校文章的变化：
+整个过程对应两份本地 Markdown 文件：下载会先保存一份逐行带时间戳的**原始字幕**（`transcript.md`），润色则会基于它生成带概览、二级章节导览与原片跳转链接的**可读全文**（`transcript.polished.md`）。顶部导航是叠加层，下方仍保留完整正文。下面的片段直观展示了从 B 站 AI 字幕到精校文章的变化：
 
 <p align="center">
   <img src="./assets/readme/subtitle-comparison.svg" width="100%" alt="AI 辅助读书合成视频 BV1example 的原始字幕 transcript.md 与润色文章 transcript.polished.md 对比示意图">

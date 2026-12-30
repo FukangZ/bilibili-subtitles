@@ -20,11 +20,13 @@ interface SectionRange {
 
 export type OutlineSection = SectionRange & (
   | { kind: "intro" }
-  | { kind: "chapter"; heading: string; level: 2 | 3 }
+  | { kind: "chapter"; heading: string; level: 2; summary: string; ad?: boolean }
+  | { kind: "chapter"; heading: string; level: 3; ad?: boolean }
 );
 
 export interface Outline {
   title: string;
+  overview: string;
   sections: OutlineSection[];
 }
 
@@ -183,11 +185,14 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
   if (!isRecord(value)) return { errors: ["顶层必须是对象"] };
   const title = typeof value.title === "string" ? value.title.trim() : "";
   if (!title) errors.push("title 必须是非空字符串");
+  const overview = typeof value.overview === "string" ? value.overview.trim() : "";
+  if (!overview) errors.push("overview 必须是非空字符串");
   if (!Array.isArray(value.sections) || value.sections.length === 0) {
     return { errors: [...errors, "sections 必须是非空数组"] };
   }
   const starts: number[] = [];
   const outlineSections: OutlineSection[] = [];
+  let hasMainChapter = false;
   value.sections.forEach((item, index) => {
     if (!isRecord(item)) {
       errors.push(`第 ${index + 1} 节不是对象`);
@@ -197,6 +202,7 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
     const start = item.startSegmentId;
     const validStart = typeof start === "number" && Number.isInteger(start) && start >= 1 && start <= segments.length;
     if (!validStart) errors.push(`第 ${index + 1} 节的 startSegmentId 不存在`);
+    if (item.ad !== undefined && typeof item.ad !== "boolean") errors.push(`第 ${index + 1} 节的 ad 必须是布尔值`);
     starts.push(validStart ? start : Number.NaN);
     const startSegment = validStart ? segments[start - 1] : undefined;
     const base = validStart && startSegment ? {
@@ -216,9 +222,20 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
     }
     const heading = typeof item.heading === "string" ? item.heading.trim() : "";
     if (!heading) errors.push(`第 ${index + 1} 节缺少 heading`);
-    if (item.level !== 2 && item.level !== 3) errors.push(`第 ${index + 1} 节的 level 只能是 2 或 3`);
-    if (base && heading && (item.level === 2 || item.level === 3)) {
-      outlineSections.push({ ...base, kind: "chapter", heading, level: item.level });
+    const ad = typeof item.ad === "boolean" ? { ad: item.ad } : {};
+    if (item.level === 2) {
+      hasMainChapter = true;
+      const summary = typeof item.summary === "string" ? item.summary.trim() : "";
+      if (!summary) {
+        errors.push(`第 ${index + 1} 节（二级主章节）缺少 summary`);
+      } else if (base && heading) {
+        outlineSections.push({ ...base, kind: "chapter", heading, level: 2, summary, ...ad });
+      }
+    } else if (item.level === 3) {
+      if (!hasMainChapter) errors.push("三级子章节必须位于首个二级主章节之后");
+      if (base && heading) outlineSections.push({ ...base, kind: "chapter", heading, level: 3, ...ad });
+    } else {
+      errors.push(`第 ${index + 1} 节的 level 只能是 2 或 3`);
     }
   });
   if (starts[0] !== 1) errors.push("第一节必须从字幕 1 开始");
@@ -235,7 +252,7 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
     const current = outlineSections[index];
     if (previous && current) previous.endSegmentId = current.startSegmentId - 1;
   }
-  return { value: { title, sections: outlineSections }, errors: [] };
+  return { value: { title, overview, sections: outlineSections }, errors: [] };
 }
 
 export function validateBodies(
@@ -343,6 +360,14 @@ export function renderArticle(
     generatedAt: new Date().toISOString(),
     sourceTranscript,
   };
+  const duration = approxDuration(transcript.segments.at(-1)?.startSeconds ?? 0);
+  const overviewMeta = [
+    ...(transcript.authorName ? [`UP主：${transcript.authorName}`] : []),
+    ...(duration ? [`视频参考约 ${duration}`] : []),
+    `正文约 ${estimateWords(bodies.map((body) => body.text).join("\n"))} 字`,
+    `[原片${transcript.pageCount > 1 ? `（分P ${transcript.page}）` : ""}](${transcript.sourceUrl})`,
+    ...(translation ? [`源语言：${translation.sourceLanguageName}`] : []),
+  ].join(" · ");
   const lines = [
     "---",
     stringify(metadata, { schema: "core", lineWidth: 0, resolveKnownTags: false }).trimEnd(),
@@ -350,16 +375,66 @@ export function renderArticle(
     "",
     `# ${outline.title}`,
     "",
+    overviewMeta,
+    "",
+    "## 概览",
+    "",
+    outline.overview,
+    "",
   ];
+  const mainChapters = outline.sections.filter((section): section is Extract<OutlineSection, { kind: "chapter"; level: 2 }> =>
+    section.kind === "chapter" && section.level === 2);
+  if (mainChapters.length > 0) {
+    lines.push("## 章节导览", "");
+    mainChapters.forEach((chapter, index) => {
+      const next = mainChapters[index + 1];
+      const end = next?.startSeconds ?? transcript.segments.at(-1)?.startSeconds ?? chapter.startSeconds;
+      const duration = approxDuration(end - chapter.startSeconds);
+      lines.push(`- **${formatHeading(chapter.heading, chapter.ad)}** · ${jumpLink(transcript, chapter.startSeconds)}${duration ? ` · 约 ${duration}` : ""} — ${chapter.summary}`);
+    });
+    lines.push("");
+  }
+  lines.push("---", "");
   outline.sections.forEach((section, index) => {
     if (section.kind === "chapter") {
-      lines.push(`${"#".repeat(section.level)} ${section.heading} ${jumpLink(transcript, section.startSeconds)}`, "");
+      lines.push(`${"#".repeat(section.level)} ${formatHeading(section.heading, section.ad)} ${jumpLink(transcript, section.startSeconds)}`, "");
     }
     const body = bodies[index];
     if (!body) throw new SubtitleError("MODEL_ERROR", "润色正文缺失");
     lines.push(body.text, "");
   });
   return `${lines.join("\n").trim()}\n`;
+}
+
+function formatHeading(heading: string, ad?: boolean): string {
+  let cleaned = heading.trim();
+  if (!ad) return cleaned;
+  const prefix = /^(?:广告\s*[:：-]\s*|\[广告\]\s*|【广告】\s*)/i;
+  const suffix = /\s*(?:[（(]广告[）)]|\[广告\]|【广告】)$/i;
+  let previous: string;
+  do {
+    previous = cleaned;
+    cleaned = cleaned.replace(prefix, "").trim().replace(suffix, "").trim();
+  } while (cleaned !== previous);
+  return cleaned ? `[广告] ${cleaned}` : "[广告]";
+}
+
+function approxDuration(seconds: number): string {
+  const positive = Math.max(0, seconds);
+  if (positive === 0) return "";
+  if (positive < 60) return `${Math.ceil(positive)} 秒`;
+  return `${Math.ceil(positive / 60)} 分钟`;
+}
+
+function estimateWords(markdown: string): number {
+  const plain = markdown.replace(/```[\s\S]*?```/g, " ").replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[`*_>#~|]/g, " ").replace(/https?:\/\/\S+/g, " ");
+  return (
+    plain.match(
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+/gu,
+    ) ?? []
+  ).length;
 }
 
 function jumpLink(transcript: Transcript, startSeconds: number): string {
@@ -394,6 +469,7 @@ function polishUser(transcript: Transcript, outline: Outline, translation?: Tran
     {
       ...translation,
       title: outline.title,
+      overview: outline.overview,
       sections: outline.sections.map((section) => {
         const payload: { id: string; heading?: string; text: string } = {
           id: section.id,

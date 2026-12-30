@@ -417,7 +417,7 @@ test("Pi 下载英文轨道并经现有润色工具交付自动翻译提示", as
     const polish = tools.get("bilibili_polish_subtitle");
     assert.ok(polish);
     const replies = [
-      { title: "示例", sections: [{ kind: "chapter", heading: "原句", level: 2, startSegmentId: 1 }] },
+      { title: "示例", overview: "概述原句主题。", sections: [{ kind: "chapter", heading: "原句", level: 2, summary: "说明原句内容。", startSegmentId: 1 }] },
       { sections: [{ id: "section-1", text: "这是一条来自原始字幕的句子。" }] },
     ];
     const ctx = {
@@ -519,7 +519,7 @@ test("Pi 跨语正文回显触发单次格式修复，失败时保留诊断和 t
         assert.ok(polish);
         const requests: string[] = [];
         const replies = [
-          { title: "测量结果", sections: [{ kind: "chapter", heading: "正文", level: 2, startSegmentId: 1 }] },
+          { title: "测量结果", overview: "概述测量结果。", sections: [{ kind: "chapter", heading: "正文", level: 2, summary: "说明测量结果。", startSegmentId: 1 }] },
           { sections: [{ id: "section-1", text: source }] },
           { sections: [{ id: "section-1", text: repaired ? translated : source }] },
         ];
@@ -637,7 +637,7 @@ test("工具结果包含路径且不包含全文，失败用量可以从 tool_re
         calls.push({ id: model.id, options, messages: context.messages.length });
         if (mode === "truncate") return { result: async () => assistant("", { stopReason: "length", usage: usage(9, 8) }) };
         const text = calls.length === 1
-          ? JSON.stringify({ title: "文章", sections: [{ kind: "chapter", heading: "只有一节", level: 2, startSegmentId: 1 }] })
+          ? JSON.stringify({ title: "文章", overview: "概述唯一章节。", sections: [{ kind: "chapter", heading: "只有一节", level: 2, summary: "说明唯一章节内容。", startSegmentId: 1 }] })
           : JSON.stringify({ sections: [{ id: "section-1", text: "UNIQUE_POLISHED_SENTENCE" }] });
         return { result: async () => assistant(text) };
       },

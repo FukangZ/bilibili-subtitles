@@ -169,7 +169,7 @@ const result = await polishTranscript({
 
 ## 润色文章元数据
 
-Pi、CLI 与 dsh 共用文章渲染器。文章采用 YAML front matter，`schemaVersion: 1`、`kind: bilibili-polished-article`。
+Pi、CLI 与 dsh 共用文章渲染器。文章采用 YAML front matter，`schemaVersion: 1`、`kind: bilibili-polished-article`。总标题后由代码渲染作者、字幕末条起始时间估算时长、正文估算字数、来源分 P 链接及跨语源语言；随后展示结构阶段生成的整体概览和仅含二级主章节的导览（摘要、起点跳转与时间轴估算时长），以水平分隔线接回完整 intro 和正文。以上是叠加在忠实全文前的导航层，不修改 front matter 契约。
 
 - 记录文章标题 `title`、原视频标题 `videoTitle`、`bvid`、`page`、`pageTitle`、`trackKind`，原始字幕的 `sourceUrl` 在文章中名为 `source`。
 - 中文润色沿用原始字幕的 `language`。外语润色写入 `language: zh-CN`、`translated: true`，并用 `sourceLanguage` 和 `sourceLanguageName` 记录源轨道的语言代码和名称。
