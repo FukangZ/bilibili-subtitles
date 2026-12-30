@@ -404,6 +404,67 @@ test("跨语润色直接接受保留英文技术专名和代码片段的简体�
   }
 });
 
+test("跨语润色排除行内与块级 LaTeX 公式的未翻译占比，仍保留公式正文", async () => {
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "en",
+    languageName: "English",
+    segments: [{ id: 1, startSeconds: 0, text: "Explain the equation and its variables." }],
+  };
+  const formulaText = "由此可见，公式描述了变量之间的关系。当$x=1$时，导数为$f'$，行内形式为 $\\alpha + \\beta = \\gamma$。\n\n进一步可写为：\n\n$$\\frac{d}{dx} f(x) = \\lim_{h \\to 0} \\frac{f(x+h)-f(x)}{h}$$";
+  const outline = { title: "变量关系", overview: "说明变量之间的关系。", sections: [{ kind: "intro", startSegmentId: 1 }] };
+  await withTranscript(foreign, async (cwd, file) => {
+    const requests: StageRequest[] = [];
+    const result = await polishTranscript({
+      cwd, transcriptPath: file, model: model(), prompts,
+      client: { async complete(request) {
+        requests.push(request);
+        return { text: JSON.stringify(request.context?.stage === "structure"
+          ? outline
+          : { sections: [{ id: "section-1", text: formulaText }] }) };
+      } },
+    });
+    assert.deepEqual(requests.map((request) => request.context), [
+      { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 },
+    ]);
+    const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+    assert.ok(article.includes(formulaText));
+  });
+});
+
+test("跨语正文同行美元金额与行内公式不吞掉未翻译英文正文", async () => {
+  const foreign: Transcript = {
+    ...transcript(),
+    language: "en",
+    languageName: "English",
+    segments: [{ id: 1, startSeconds: 0, text: "Explain the pricing and scaling formula." }],
+  };
+  const outline = { title: "价格与规模", overview: "说明价格与公式。", sections: [{ kind: "intro", startSegmentId: 1 }] };
+  for (const untranslated of [
+    "This service costs $10 per month for every team member with scale ($n$).",
+    "This service costs $10 per month—$(a+b)$ applies to every paid team.",
+  ]) {
+    await withTranscript(foreign, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const fixed = "该服务每位团队成员每月费用为十美元，随规模线性增长。";
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          if (request.context?.stage === "structure") return { text: JSON.stringify(outline) };
+          return { text: JSON.stringify({ sections: [{ id: "section-1", text: request.context?.attempt === 1 ? untranslated : fixed }] }) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "body", attempt: 1 }, { stage: "body", attempt: 2 },
+      ]);
+      assert.match(requests[2]!.user, /- section-1.*未翻译/);
+      const article = await readFile(path.join(cwd, result.outputPath), "utf8");
+      assert.ok(article.includes(fixed));
+    });
+  }
+});
+
 test("中文忠实润色保留长外语引文，跨语润色允许简短专名", async () => {
   for (const { language, text } of [
     { language: "zh-CN", text: "Read the numbers from the chart before comparing the results. Keep the original measurements for future reference." },

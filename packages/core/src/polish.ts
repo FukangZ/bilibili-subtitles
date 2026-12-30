@@ -302,7 +302,10 @@ function countLetters(text: string): LetterCounts {
   // 常见 Markdown 代码块和行内代码可以保留原文，不参与正文语言比例。
   const prose = text
     .replace(/^ {0,3}(`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?^ {0,3}\1[ \t]*\r?$/gm, "")
-    .replace(/`[^`\r\n]+`/g, "");
+    .replace(/`[^`\r\n]+`/g, "")
+    // Math is content rather than untranslated prose; exclude display math before inline math.
+    .replace(/\$\$[\s\S]*?\$\$/g, "")
+    .replace(/(?<!\\)(?<!\$)\$(?!\$|\s)(?:\\.|[^$\r\n])*?(?<![\s([{（【「『“—–])\$(?![A-Za-z0-9\\$])/g, "");
   for (const char of prose) {
     if (!/\p{L}/u.test(char)) continue;
     counts.letters += 1;
