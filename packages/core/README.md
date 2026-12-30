@@ -114,7 +114,7 @@ if (folders[0]) {
 
 core 不解析模型名称、API 密钥或思考强度。适配层实现 `StageClient`，负责认证、流响应、超时、取消和模型错误分类；core 负责结构分析、正文润色、每阶段输出校验与最多一次格式修复，以及非覆盖保存。两阶段均为全文请求，不逐章发起网络请求；core 不重试网络 / 上游失败，是否重试由适配层决定。
 
-跨语正文通过章节格式校验后，core 按 Unicode 字母统计每节和全文的语言比例。常见 Markdown 代码块、行内代码以及标准 LaTeX 块级（`$$...$$`）和行内公式（`$...$`）不计入比例，数字和标点也不计入。当字母总数达到 40 个且汉字占比低于 20% 时，判定为疑似存在大段未翻译文本。日语源（`ja`、`ja-*`、`ai-ja`、`ai-ja-*`）还在平假名和片假名合计占比达到 25% 时判定失败。首次失败触发正文阶段的单次格式修复，明确要求完整翻译为简体中文。再次失败时返回 `INVALID_MODEL_OUTPUT` 并拒绝保存文章。这些阈值是轻量启发式，可能漏检短外语片段或纯汉字日文，也可能误判术语高度密集的正文。翻译忠实性与完整性仍需读者核对。
+跨语结构阶段先检查 `overview` 和每个二级主章节 `summary` 的未翻译回显；短摘要还会汇总统计，避免多条短外语摘要各自低于阈值而漏检。跨语正文通过章节格式校验后，core 按 Unicode 字母统计每节和全文的语言比例。常见 Markdown 代码块、行内代码以及标准 LaTeX 块级（`$$...$$`）和行内公式（`$...$`）不计入比例，数字和标点也不计入。当字母总数达到 40 个且汉字占比低于 20% 时，判定为疑似存在大段未翻译文本。日语源（`ja`、`ja-*`、`ai-ja`、`ai-ja-*`）还在平假名和片假名合计占比达到 25% 时判定失败。首次失败触发对应阶段的单次格式修复，明确要求完整翻译为简体中文。再次失败时返回 `INVALID_MODEL_OUTPUT` 并拒绝保存文章。这些阈值是轻量启发式，可能漏检短外语片段或纯汉字日文，也可能误判术语高度密集的正文。翻译忠实性与完整性仍需读者核对。
 
 ```ts
 import {
@@ -143,7 +143,7 @@ const result = await polishTranscript({
 
 `StageRequest` 的可选字段 `context: { stage: "structure" | "body"; attempt: 1 | 2 }` 标明当前阶段与尝试次数：首请求为 `1`，格式修复为 `2`。它只供适配层诊断，发给模型的仍只有 `system` 与 `user`。
 
-模型失败时，诊断信息放在 `SubtitleError.details.diagnostic`（没有单独导出的类型），适配层只填写校验过的字段：`stage`（`structure` / `body`）、`attempt`（`1` / `2`）、`operation`（`prepare` / `stream` / `validate`）、`reason`（`timeout` / `upstream` / `invalid_output`）。字段均可缺省；不要借此透出原始异常、任意 `details` 或 `cause`。同一阶段两次输出校验 (JSON、章节或跨语正文校验) 都失败时，core 抛出的 `INVALID_MODEL_OUTPUT` 带有对应 `stage`、`attempt: 2`、`operation: "validate"` 和 `reason: "invalid_output"`。安全要求见 [SECURITY](https://github.com/FukangZ/bilibili-subtitles/blob/main/SECURITY.md)。
+模型失败时，诊断信息放在 `SubtitleError.details.diagnostic`（没有单独导出的类型），适配层只填写校验过的字段：`stage`（`structure` / `body`）、`attempt`（`1` / `2`）、`operation`（`prepare` / `stream` / `validate`）、`reason`（`timeout` / `upstream` / `invalid_output`）。字段均可缺省；不要借此透出原始异常、任意 `details` 或 `cause`。同一阶段两次输出校验 (JSON、章节或跨语结构/正文校验) 都失败时，core 抛出的 `INVALID_MODEL_OUTPUT` 带有对应 `stage`、`attempt: 2`、`operation: "validate"` 和 `reason: "invalid_output"`。安全要求见 [SECURITY](https://github.com/FukangZ/bilibili-subtitles/blob/main/SECURITY.md)。
 
 `Usage` 的 token 基础字段必填：`input` 是非缓存输入，`cacheRead`/`cacheWrite` 是单列的缓存输入，`output` 包含推理 token，`reasoning` 是其中的可选明细，不应重复相加。`totalTokens` 保留适配层报告的总量。费用等细节可选，未报告的费用保持未知，不伪造为零。`SubtitleError.usage` 包含失败前已报告的用量，包括失败请求和格式修复。宿主需要强制费用字段时，在适配边界转换。`usageStatus` 只反映适配层报告了什么，不能证明供应商的用量报告齐全。
 
@@ -200,7 +200,7 @@ core 不提供宿主命令建议；适配层按 code 补充登录、认证或配
 | `MODEL_NOT_FOUND` | 适配层所选模型不存在或不可用。 |
 | `MODEL_AUTH_REQUIRED` | 模型认证缺失或接口返回 401/403。 |
 | `MODEL_REQUEST_REJECTED` | 模型接口拒绝请求，例如不支持参数；只含固定安全消息和受控诊断，不回显上游错误正文。 |
-| `INVALID_MODEL_OUTPUT` | 两次模型响应均未通过 JSON、章节或跨语正文校验，或模型尝试工具调用/拒绝回答。 |
+| `INVALID_MODEL_OUTPUT` | 两次模型响应均未通过 JSON、章节或跨语结构/正文校验，或模型尝试工具调用/拒绝回答。 |
 | `OUTPUT_TRUNCATED` | 输出达到上限，或流缺少完整终态。 |
 | `INPUT_TOO_LARGE` | 输入超过模型上下文。 |
 | `MODEL_ERROR` | 模型服务、网络、超时或其他调用异常。 |

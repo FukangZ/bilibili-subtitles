@@ -743,6 +743,86 @@ test("结构校验要求概览、主章节摘要和布尔广告标记，并禁�
   }
 });
 
+test("跨语结构校验拦截概览和主章节摘要的未翻译回显，并豁免代码、公式与技术专名", () => {
+  const segments = transcript().segments;
+  const foreign = {
+    title: "文章",
+    overview: "Read the numbers from the chart before comparing the results and keep the original measurements for later verification.",
+    sections: [
+      { kind: "chapter", heading: "结果", level: 2, summary: "先比较图表中的数字，再验证测量结果是否支持这个结论。", startSegmentId: 1 },
+    ],
+  };
+  const overviewResult = validateStructure(foreign, segments, "en");
+  assert.equal(overviewResult.value, undefined);
+  assert.match(overviewResult.errors.join("\n"), /overview.*未翻译/);
+
+  const summaryResult = validateStructure({
+    ...foreign,
+    overview: "先比较图表中的数字，再验证测量结果是否支持这个结论。",
+    sections: [{ ...foreign.sections[0], summary: "Read the numbers from the chart before comparing the results and keep the original measurements for later verification." }],
+  }, segments, "en");
+  assert.equal(summaryResult.value, undefined);
+  assert.match(summaryResult.errors.join("\n"), /summary.*未翻译/);
+  assert.doesNotMatch(summaryResult.errors.join("\n"), /summary 汇总/);
+
+  const accepted = validateStructure({
+    ...foreign,
+    overview: "使用 PyTorch、LDI 和 Spring Boot 完成部署，并解释它们在整个工作流程中的作用。公式 $\\alpha + \\beta = \\gamma$ 只保留原始记号。",
+    sections: [{ ...foreign.sections[0], summary: "先用 `torch.compile` 优化 PyTorch，再比较 LDI 与 Spring Boot 的部署路径。$$x = y + z$$" }],
+  }, segments, "en");
+  assert.equal(accepted.errors.length, 0);
+  assert.ok(accepted.value);
+
+  const japanese = validateStructure({
+    ...foreign,
+    overview: "グラフの数値を比較し、測定結果を確認してから結論を検証する方法を詳しく説明します。実験条件と記録内容を順番に確認します。",
+    sections: [{ ...foreign.sections[0], summary: "グラフの数値を読み取り、測定結果を比較して結論を検証する手順を詳しく説明します。実験条件と記録内容を確認します。" }],
+  }, segments, "ja");
+  assert.equal(japanese.value, undefined);
+  assert.match(japanese.errors.join("\n"), /overview.*未翻译/);
+
+  const chinese = validateStructure(foreign, segments, "zh-CN");
+  assert.ok(chinese.value);
+  assert.equal(chinese.errors.length, 0);
+});
+
+test("跨语结构校验聚合短摘要，并且美元金额不吞掉同一行英文正文", () => {
+  const segments = transcript().segments;
+  const shortSummaries = validateStructure({
+    title: "文章",
+    overview: "中文概览。",
+    sections: [
+      { kind: "chapter", heading: "一", level: 2, summary: "Read the chart numbers now.", startSegmentId: 1 },
+      { kind: "chapter", heading: "二", level: 2, summary: "Compare all chart results now.", startSegmentId: 2 },
+    ],
+  }, segments, "en");
+  assert.equal(shortSummaries.value, undefined);
+  assert.equal(shortSummaries.errors.length, 1);
+  assert.match(shortSummaries.errors[0]!, /二级主章节 summary 汇总.*未翻译/);
+
+  for (const overview of [
+    "We charge $10 per month for access, while the annual plan costs $20 per year for teams.",
+    "This service costs $10 per month for every team member with scale ($n$).",
+    "This service costs $10 per month—$(a+b)$ applies to every paid team.",
+  ]) {
+    const money = validateStructure({
+      title: "文章",
+      overview,
+      sections: [{ kind: "chapter", heading: "价格", level: 2, summary: "费用方案说明。", startSegmentId: 1 }],
+    }, segments, "en");
+    assert.equal(money.value, undefined);
+    assert.match(money.errors.join("\n"), /overview.*未翻译/);
+  }
+
+  const validMath = validateStructure({
+    title: "文章",
+    overview: "当$x=1$时，导数为$f'$，说明曲线在该处的变化率，同时保留公式本身。",
+    sections: [{ kind: "chapter", heading: "导数", level: 2, summary: "说明当$x=1$时$f'$的含义。", startSegmentId: 1 }],
+  }, segments, "en");
+  assert.ok(validMath.value);
+  assert.equal(validMath.errors.length, 0);
+});
+
 test("广告标题只在 ad 为 true 时规范化，缺省作者与纯 Markdown 导览正常渲染", async () => {
   const outline = {
     title: "文章",
@@ -877,6 +957,100 @@ test("结构新字段校验失败触发单次格式修复，两次均失败时�
     assert.deepEqual(requests.map((request) => request.context), [
       { stage: "structure", attempt: 1 }, { stage: "structure", attempt: 2 },
     ]);
+    assert.deepEqual(await readdir(cwd), [file]);
+    assert.deepEqual(await readFile(path.join(cwd, file)), before);
+  });
+});
+
+test("跨语结构概览和主章节摘要首次回显时只修复一次，并累计用量后继续正文阶段", async () => {
+  for (const { language, languageName, untranslated } of [
+    {
+      language: "en",
+      languageName: "English",
+      untranslated: "Read the numbers from the chart before comparing the results and keep the original measurements for later verification.",
+    },
+    {
+      language: "ja",
+      languageName: "日本語",
+      untranslated: "グラフの数値を比較し、測定結果を確認してから結論を検証する方法を詳しく説明します。実験条件と記録内容を順番に確認します。",
+    },
+  ]) {
+    const foreign: Transcript = {
+      ...transcript(),
+      language,
+      languageName,
+      segments: [
+        { id: 1, startSeconds: 0, text: "The source transcript starts here." },
+        { id: 2, startSeconds: 61, text: "The main chapter follows." },
+      ],
+    };
+    await withTranscript(foreign, async (cwd, file) => {
+      const requests: StageRequest[] = [];
+      const good = {
+        title: "比较测量结果",
+        overview: "先比较图表中的数字，再验证测量结果是否支持结论。",
+        sections: [{ kind: "chapter", heading: "测量结果", level: 2, summary: "比较图表中的测量值并验证结论。", startSegmentId: 1 }],
+      };
+      const result = await polishTranscript({
+        cwd, transcriptPath: file, model: model(), prompts,
+        client: { async complete(request) {
+          requests.push(request);
+          if (request.context?.stage === "structure") {
+            return {
+              text: JSON.stringify(request.context.attempt === 1 ? {
+                ...good,
+                overview: untranslated,
+                sections: [{ ...good.sections[0], summary: untranslated }],
+              } : good),
+              usage: usage(requests.length, 1),
+            };
+          }
+          return { text: JSON.stringify({ sections: [{ id: "section-1", text: "这是完整的中文正文。" }] }), usage: usage(requests.length, 1) };
+        } },
+      });
+      assert.deepEqual(requests.map((request) => request.context), [
+        { stage: "structure", attempt: 1 }, { stage: "structure", attempt: 2 }, { stage: "body", attempt: 1 },
+      ], language);
+      assert.match(requests[1]!.user, /完整.*简体中文/);
+      assert.match(requests[1]!.user, /overview|summary/);
+      assert.deepEqual(result.usage, usage(6, 3), language);
+      assert.equal(result.usageStatus, "complete");
+      assert.match(await readFile(path.join(cwd, result.outputPath), "utf8"), /这是完整的中文正文。/);
+    });
+  }
+});
+
+test("跨语结构概览或主章节摘要两次回显时拒绝正文阶段、不落盘并保留诊断与用量", async () => {
+  const foreign: Transcript = { ...transcript(), language: "en-US", languageName: "English" };
+  const untranslated = "Read the numbers from the chart before comparing the results and keep the original measurements for later verification.";
+  await withTranscript(foreign, async (cwd, file) => {
+    const before = await readFile(path.join(cwd, file));
+    const requests: StageRequest[] = [];
+    await assert.rejects(polishTranscript({
+      cwd, transcriptPath: file, model: model(), prompts,
+      client: { async complete(request) {
+        requests.push(request);
+        return {
+          text: JSON.stringify({
+            title: "文章",
+            overview: untranslated,
+            sections: [{ kind: "chapter", heading: "结果", level: 2, summary: untranslated, startSegmentId: 1 }],
+          }),
+          usage: usage(requests.length, 2),
+        };
+      } },
+    }), (error: unknown) => {
+      assert.ok(error instanceof SubtitleError);
+      assert.equal(error.code, "INVALID_MODEL_OUTPUT");
+      assert.deepEqual(error.details, { diagnostic: { stage: "structure", attempt: 2, operation: "validate", reason: "invalid_output" } });
+      assert.deepEqual(error.usage, usage(3, 4));
+      assert.equal(error.usageStatus, "complete");
+      return true;
+    });
+    assert.deepEqual(requests.map((request) => request.context), [
+      { stage: "structure", attempt: 1 }, { stage: "structure", attempt: 2 },
+    ]);
+    assert.match(requests[1]!.user, /完整.*简体中文/);
     assert.deepEqual(await readdir(cwd), [file]);
     assert.deepEqual(await readFile(path.join(cwd, file)), before);
   });

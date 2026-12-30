@@ -102,7 +102,7 @@ export async function polishTranscript(input: {
       "structure",
       crossLingualPrompts?.crossLingualStructure ?? input.prompts.structure,
       structureUser(transcript, translation),
-      (value) => validateStructure(value, transcript.segments),
+      (value) => validateStructure(value, transcript.segments, translation?.sourceLanguage),
       input.signal,
     );
     throwIfCancelled(input.signal);
@@ -180,18 +180,29 @@ async function runJsonStage<T>(
   });
 }
 
-export function validateStructure(value: unknown, segments: readonly Segment[]): { value?: Outline; errors: string[] } {
+export function validateStructure(
+  value: unknown,
+  segments: readonly Segment[],
+  sourceLanguage?: string,
+): { value?: Outline; errors: string[] } {
   const errors: string[] = [];
   if (!isRecord(value)) return { errors: ["顶层必须是对象"] };
   const title = typeof value.title === "string" ? value.title.trim() : "";
   if (!title) errors.push("title 必须是非空字符串");
   const overview = typeof value.overview === "string" ? value.overview.trim() : "";
   if (!overview) errors.push("overview 必须是非空字符串");
+  const crossLingual = typeof sourceLanguage === "string" && !isChineseLanguage(sourceLanguage);
+  const japanese = crossLingual && isJapaneseLanguage(sourceLanguage);
+  const untranslatedInstruction = "疑似存在大段未翻译外语，请将其完整输出为简体中文";
+  if (crossLingual && overview && hasUntranslatedProse(countLetters(overview), japanese)) {
+    errors.push(`overview ${untranslatedInstruction}`);
+  }
   if (!Array.isArray(value.sections) || value.sections.length === 0) {
     return { errors: [...errors, "sections 必须是非空数组"] };
   }
   const starts: number[] = [];
   const outlineSections: OutlineSection[] = [];
+  const summaryEntries: Array<{ label: string; text: string }> = [];
   let hasMainChapter = false;
   value.sections.forEach((item, index) => {
     if (!isRecord(item)) {
@@ -228,8 +239,9 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
       const summary = typeof item.summary === "string" ? item.summary.trim() : "";
       if (!summary) {
         errors.push(`第 ${index + 1} 节（二级主章节）缺少 summary`);
-      } else if (base && heading) {
-        outlineSections.push({ ...base, kind: "chapter", heading, level: 2, summary, ...ad });
+      } else {
+        if (crossLingual) summaryEntries.push({ label: `第 ${index + 1} 节（二级主章节）summary`, text: summary });
+        if (base && heading) outlineSections.push({ ...base, kind: "chapter", heading, level: 2, summary, ...ad });
       }
     } else if (item.level === 3) {
       if (!hasMainChapter) errors.push("三级子章节必须位于首个二级主章节之后");
@@ -238,6 +250,9 @@ export function validateStructure(value: unknown, segments: readonly Segment[]):
       errors.push(`第 ${index + 1} 节的 level 只能是 2 或 3`);
     }
   });
+  if (crossLingual) {
+    errors.push(...collectUntranslatedErrors(summaryEntries, "二级主章节 summary 汇总", untranslatedInstruction, japanese));
+  }
   if (starts[0] !== 1) errors.push("第一节必须从字幕 1 开始");
   for (let index = 1; index < starts.length; index += 1) {
     const current = starts[index];
@@ -276,19 +291,39 @@ export function validateBodies(
     bodies.push({ id: expectedId, text });
   });
   if (errors.length === 0 && translation) {
-    const japanese = /^(?:ai-)?ja(?:-|$)/i.test(translation.sourceLanguage.trim());
-    const total: LetterCounts = { letters: 0, han: 0, kana: 0 };
-    const instruction = "疑似存在大段未翻译外语，请将所有章节正文完整翻译为简体中文";
-    for (const body of bodies) {
-      const counts = countLetters(body.text);
-      total.letters += counts.letters;
-      total.han += counts.han;
-      total.kana += counts.kana;
-      if (hasUntranslatedProse(counts, japanese)) errors.push(`${body.id} ${instruction}`);
-    }
-    if (errors.length === 0 && hasUntranslatedProse(total, japanese)) errors.push(`全篇正文${instruction}`);
+    errors.push(...collectUntranslatedErrors(
+      bodies.map((body) => ({ label: body.id, text: body.text })),
+      "全篇正文",
+      "疑似存在大段未翻译外语，请将所有章节正文完整翻译为简体中文",
+      isJapaneseLanguage(translation.sourceLanguage),
+    ));
   }
   return errors.length > 0 ? { errors } : { value: bodies, errors: [] };
+}
+
+function collectUntranslatedErrors(
+  entries: readonly { label: string; text: string }[],
+  aggregateLabel: string,
+  instruction: string,
+  japanese: boolean,
+): string[] {
+  const errors: string[] = [];
+  const total: LetterCounts = { letters: 0, han: 0, kana: 0 };
+  for (const entry of entries) {
+    const counts = countLetters(entry.text);
+    total.letters += counts.letters;
+    total.han += counts.han;
+    total.kana += counts.kana;
+    if (hasUntranslatedProse(counts, japanese)) errors.push(`${entry.label} ${instruction}`);
+  }
+  if (errors.length === 0 && hasUntranslatedProse(total, japanese)) {
+    errors.push(`${aggregateLabel}${instruction}`);
+  }
+  return errors;
+}
+
+function isJapaneseLanguage(language: string): boolean {
+  return /^(?:ai-)?ja(?:-|$)/i.test(language.trim());
 }
 
 interface LetterCounts {
