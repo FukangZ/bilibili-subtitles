@@ -156,7 +156,7 @@ test("polish 自动翻译外语，单行展示来源并保留原字幕和格式�
       const body = JSON.parse(rawBody);
       assert.equal(body.model, "demo");
       const text = calls === 1 ? "bad JSON" : calls === 2
-        ? JSON.stringify({ title: "文章标题", sections: [{ kind: "chapter", heading: "正文", level: 2, startSegmentId: 1 }] })
+        ? JSON.stringify({ title: "文章标题", overview: "概览正文主题。", sections: [{ kind: "chapter", heading: "正文", level: 2, summary: "说明正文内容。", startSegmentId: 1 }] })
         : JSON.stringify({ sections: [{ id: "section-1", text: "需要保留的字幕正文。" }] });
       if (calls === 2) assert.match(body.messages[1].content, /上一次输出没有通过校验/);
       return chatResponse(text);
@@ -189,7 +189,7 @@ test("polish 拦截跨语正文回显，单次修复失败时以安全诊断退�
         const original = renderTranscriptMarkdown({ ...transcript, language, languageName, segments: [{ id: 1, startSeconds: 12, text: source }] });
         await writeFile(path.join(cwd, "transcript.md"), original);
         const replies = [
-          { title: "测量结果", sections: [{ kind: "intro", startSegmentId: 1 }] },
+          { title: "测量结果", overview: "概述测量结果。", sections: [{ kind: "intro", startSegmentId: 1 }] },
           { sections: [{ id: "section-1", text: source }] },
           { sections: [{ id: "section-1", text: repaired ? translated : source }] },
         ];
