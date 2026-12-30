@@ -66,7 +66,8 @@ test("许可副本和public registry元数据是离线门禁", async () => {
 });
 
 test("core依赖必须为包含构建版本的普通稳定caret范围", async () => {
-  for (const range of ["workspace:*", "file:../core", "*", "^0.3.0", "^0.1.999", "^0.0.1"]) {
+  const [major, minor, patch] = manifests.core.version.split(".").map(Number);
+  for (const range of ["workspace:*", "file:../core", "*", `^${major}.${minor + 1}.0`, `^${major}.${minor}.${patch + 1}`, "^0.1.999", "^0.0.1"]) {
     await fixture(async (root, update) => {
       await update("cli", (manifest) => { manifest.dependencies[core] = range; });
       assert.throws(() => validateLocalRelease(tag("cli"), root), /core dependency|does not satisfy/);
