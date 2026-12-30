@@ -1,8 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="6" y="14" width="52" height="38" rx="9" fill="#fb7299"/>
-  <path d="M22 6l7 8M42 6l-7 8" stroke="#fb7299" stroke-width="4" stroke-linecap="round"/>
-  <rect x="14" y="34" width="22" height="5" rx="2.5" fill="#fff"/>
-  <rect x="40" y="34" width="10" height="5" rx="2.5" fill="#fff"/>
-  <rect x="14" y="42" width="12" height="5" rx="2.5" fill="#fff"/>
-  <rect x="30" y="42" width="20" height="5" rx="2.5" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF85AC"/>
+      <stop offset="52%" stop-color="#FB7299"/>
+      <stop offset="100%" stop-color="#E85483"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="28%" cy="18%" r="68%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cyan" x1="112" y1="112" x2="156" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18C0F8"/>
+      <stop offset="55%" stop-color="#00AEEC"/>
+      <stop offset="100%" stop-color="#0095D6"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-16%" y="-18%" width="132%" height="142%">
+      <feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#9E1F4A" flood-opacity="0.26"/>
+    </filter>
+    <filter id="badgeShadow" x="-28%" y="-24%" width="156%" height="164%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#065A7D" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="180" height="180" rx="40" fill="url(#bg)"/>
+  <rect x="0" y="0" width="180" height="180" rx="40" fill="url(#sheen)"/>
+  <rect x="1.5" y="1.5" width="177" height="177" rx="38.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="3"/>
+
+  <g filter="url(#cardShadow)">
+    <path d="M58 24 L76 47 M122 24 L104 47" stroke="#FFFDF9" stroke-width="9" stroke-linecap="round"/>
+    <rect x="28" y="45" width="124" height="101" rx="18" fill="#FFFDF9"/>
+  </g>
+
+  <rect x="46" y="65" width="7" height="18" rx="3.5" fill="#FB7299"/>
+  <rect x="60" y="67.5" width="70" height="13" rx="6.5" fill="#232730"/>
+
+  <rect x="46" y="96" width="84" height="8" rx="4" fill="#94A3B8"/>
+  <rect x="46" y="111" width="60" height="8" rx="4" fill="#B4C0D0"/>
+  <rect x="46" y="126" width="46" height="8" rx="4" fill="#CBD5E1"/>
+
+  <g filter="url(#badgeShadow)">
+    <circle cx="134" cy="134" r="26" fill="#FFFDF9"/>
+    <circle cx="134" cy="134" r="21.5" fill="url(#cyan)"/>
+  </g>
+  <path d="M128.5 124.2 C128.5 122.6 130.3 121.6 131.7 122.4 L145.8 131.2 C147.1 132 147.1 134 145.8 134.8 L131.7 143.6 C130.3 144.4 128.5 143.4 128.5 141.8 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
 </svg>
