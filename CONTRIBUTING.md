@@ -17,10 +17,10 @@
 CLI 的运行时下限仍是 Node.js 22.19.0。日常开发与发布使用近期的 Node.js 24；CI 固定的 npm 12 需要 24.15.0 或更新的 24.x，或 22.22.2 或更新的 22.x。CI 用 24 跑全仓检查、`lint` 与测试，用 22 构建、跑脚本及 `core`/`cli`/`dsh` 单测并在无 Pi 环境下做真实 tarball 消费验证，同时并行执行 `secret-scan` 凭据与禁入文件检查。
 
 1. 装好 Node.js 24 与 npm，fork / clone 仓库。
-2. 全仓 `check` / `test` 需要一个 Pi 宿主充当 peer。CI 与发布 workflow 共用 `.github/actions/prepare/action.yml`，将 npm 固定到 `12.2.3`，并全局安装 `@earendil-works/pi-coding-agent@1.10.0`。本地按同一方式装到**当前这个 Node 安装**下：
+2. 全仓 `check` / `test` 需要一个 Pi 宿主充当 peer。CI 与发布 workflow 共用 `.github/actions/prepare/action.yml`，将 npm 固定到 `12.2.3`，并全局安装 `@earendil-works/pi-coding-agent@1.12.0`。本地按同一方式装到**当前这个 Node 安装**下：
 
    ```sh
-   npm install --global @earendil-works/pi-coding-agent@1.10.0
+   npm install --global @earendil-works/pi-coding-agent@1.12.0
    ```
 
    不需要登录 Pi。
