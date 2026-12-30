@@ -23,4 +23,4 @@ runs:
     - name: Prepare Pi test host
       if: inputs.pi-host == 'true'
       shell: bash
-      run: npm install --global @earendil-works/pi-coding-agent@1.10.0
+      run: npm install --global @earendil-works/pi-coding-agent@1.12.0

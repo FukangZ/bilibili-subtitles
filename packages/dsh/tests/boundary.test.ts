@@ -14,9 +14,9 @@ test("dsh 包只依赖 core 和 schemastery，运行时不导入 dsh 宿主或 P
   t.after(() => api[Symbol.dispose]());
   const manifest = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   assert.deepEqual(Object.keys(manifest.dependencies).sort(), ["@fukangz/core-bilibili-subtitles"]);
-  assert.deepEqual(manifest.peerDependencies, { "@deepseek-ai/schemastery": "~3.19.0 || ~3.20.1" });
+  assert.deepEqual(manifest.peerDependencies, { "@deepseek-ai/schemastery": "~3.19.0 || ~3.20.1 || ~3.21.0" });
   assert.equal(manifest.exports["./client"], "./client.js");
-  assert.equal(manifest.engines.dsh, ">=0.2.2-rc.1 <0.4.0 || >=0.3.0-rc.4 <0.4.0");
+  assert.equal(manifest.engines.dsh, "^0.2.2-rc.1 || ^0.3.0-rc.4 || ^0.4.0-rc.2");
   for (const file of ["dist/", "client.js", "cordis.patch.yml", "locale/", "icon.svg", "README.md"]) {
     assert.ok(manifest.files.includes(file), `files 缺少 ${file}`);
   }

@@ -74,7 +74,7 @@ node scripts/preflight.mjs cli-v0.1.0 --registry
 
 ## CI 与常规发布
 
-普通 CI 的 Node 24 job 用共享 `.github/actions/prepare/action.yml` 准备 npm `12.2.3`、Pi 宿主 `@earendil-works/pi-coding-agent@1.10.0`，锁文件安装后运行全仓 check / 测试和离线预检。Node 22 job 使用满足 npm 12 要求的较新 22.x，不安装 Pi 宿主，只 build 与真实 tgz 消费；它覆盖最低 Node 主版本，不覆盖最早补丁版本或所有宿主组合。脚本测试使用模拟 registry，无真实账号或模型。
+普通 CI 的 Node 24 job 用共享 `.github/actions/prepare/action.yml` 准备 npm `12.2.3`、Pi 宿主 `@earendil-works/pi-coding-agent@1.12.0`，锁文件安装后运行全仓 check / 测试和离线预检。Node 22 job 使用满足 npm 12 要求的较新 22.x，不安装 Pi 宿主，只 build 与真实 tgz 消费；它覆盖最低 Node 主版本，不覆盖最早补丁版本或所有宿主组合。脚本测试使用模拟 registry，无真实账号或模型。
 
 Pi 的 peer 名称为 `@earendil-works/pi-ai`、`@earendil-works/pi-coding-agent`、`@earendil-works/pi-tui`、`typebox`。`link-peers.mjs` 查找当前 Node 的全局宿主或 pi-web 内嵌宿主；跳过不等于满足 peer。`npm ci --legacy-peer-deps` 避免补装宿主 peers，不能代替 API 兼容性测试。
 
